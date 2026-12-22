@@ -8,7 +8,7 @@ plugins {
 // os PNGs viajam em base64 e são decodificados aqui, antes do build.
 val gerarIcones = tasks.register("gerarIcones") {
     val bundle = rootProject.file("icon/icon.b64")
-    val outDir = layout.buildDirectory.dir("generated/res/icones")
+    val outDir = layout.buildDirectory.dir("generated/icones-res")
     inputs.file(bundle)
     outputs.dir(outDir)
     doLast {
@@ -38,11 +38,16 @@ android {
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     sourceSets {
         getByName("main") {
-            res.srcDir(layout.buildDirectory.dir("generated/res/icones"))
+            res.srcDir(layout.buildDirectory.dir("generated/icones-res"))
         }
     }
 }
 tasks.named("preBuild") { dependsOn(gerarIcones) }
+tasks.configureEach {
+    if (name.contains("Resources") || name.startsWith("compile") || name.startsWith("process")) {
+        dependsOn(gerarIcones)
+    }
+}
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
