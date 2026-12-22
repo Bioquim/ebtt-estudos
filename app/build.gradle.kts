@@ -4,20 +4,16 @@ plugins {
 }
 
 // Ícones gerados a partir de icon/icon.b64 (imagem enviada pelo usuário,
-// recortada e redimensionada). O conector GitHub só sobe texto, por isso
-// os PNGs viajam em base64 e são decodificados aqui, antes do build.
-val gerarIcones = tasks.register("gerarIcones") {
-    val bundle = rootProject.file("icon/icon.b64")
-    val outDir = layout.buildDirectory.dir("generated/icones-res")
-    inputs.file(bundle)
-    outputs.dir(outDir)
-    doLast {
-        bundle.readLines().filter { it.isNotBlank() }.forEach { linha ->
-            val partes = linha.split(" ", limit = 2)
-            val destino = outDir.get().file(partes[0]).asFile
-            destino.parentFile.mkdirs()
-            destino.writeBytes(java.util.Base64.getDecoder().decode(partes[1]))
-        }
+// recortada e redimensionada nos tamanhos mipmap). O conector GitHub só
+// sobe texto, por isso os PNGs viajam em base64 e são decodificados aqui,
+// na configuração do projeto, direto para src/main/res.
+val iconBundle = rootProject.file("icon/icon.b64")
+if (iconBundle.exists()) {
+    iconBundle.readLines().filter { it.isNotBlank() }.forEach { linha ->
+        val partes = linha.split(" ", limit = 2)
+        val destino = file("src/main/res/${partes[0]}")
+        destino.parentFile.mkdirs()
+        destino.writeBytes(java.util.Base64.getDecoder().decode(partes[1]))
     }
 }
 
@@ -36,17 +32,6 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
-    sourceSets {
-        getByName("main") {
-            res.srcDir(layout.buildDirectory.dir("generated/icones-res"))
-        }
-    }
-}
-tasks.named("preBuild") { dependsOn(gerarIcones) }
-tasks.configureEach {
-    if (name.contains("Resources") || name.startsWith("compile") || name.startsWith("process")) {
-        dependsOn(gerarIcones)
-    }
 }
 
 dependencies {
