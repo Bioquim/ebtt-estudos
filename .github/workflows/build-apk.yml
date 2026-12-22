@@ -1,0 +1,38 @@
+name: Build APK (EBTT Estudos)
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ebtt-estudos-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK as release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ebtt-estudos.apk
+          gh release create "build-${{ github.run_number }}" ebtt-estudos.apk \
+            --title "EBTT Estudos build ${{ github.run_number }}" \
+            --notes "APK debug gerado pelo GitHub Actions (run ${{ github.run_number }})." \
+          || gh release upload "build-${{ github.run_number }}" ebtt-estudos.apk --clobber
