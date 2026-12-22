@@ -53,26 +53,34 @@ data class Questao(
 )
 
 fun carregarBanco(ctx: Context): List<Questao> {
-    val arr = JSONArray()
+    // Nunca derruba o app: qualquer falha de leitura/parse vira banco vazio
+    // (a UI mostra tela amigável) e questão malformada é só ignorada.
+    val resultado = mutableListOf<Questao>()
     var parte = 1
-    while (true) {
+    while (parte <= 20) {
         val txt = try {
             ctx.assets.open("questoes-$parte.json").bufferedReader().readText()
         } catch (e: Exception) { break }
-        val p = JSONArray(txt)
-        for (j in 0 until p.length()) arr.put(p.getJSONObject(j))
+        val arr = try { JSONArray(txt) } catch (e: Exception) { break }
+        for (i in 0 until arr.length()) {
+            try {
+                val o = arr.optJSONObject(i) ?: continue
+                val alts = o.optJSONArray("alternativas") ?: continue
+                val lista = (0 until alts.length()).map { alts.optString(it) }
+                    .filter { it.isNotBlank() }
+                val enunciado = o.optString("enunciado")
+                val resposta = o.optString("resposta")
+                if (enunciado.isBlank() || lista.size < 2 || resposta.isBlank()) continue
+                resultado.add(Questao(
+                    o.optString("id", "q-${parte}-$i"), o.optString("origem", "treino"),
+                    o.optString("fonte"), o.optString("disciplina", "Biologia"),
+                    o.optString("tema"), enunciado, lista, resposta,
+                    o.optString("comentario")))
+            } catch (e: Exception) { /* ignora questão malformada */ }
+        }
         parte++
     }
-    return (0 until arr.length()).map { i ->
-        val o = arr.getJSONObject(i)
-        val alts = o.getJSONArray("alternativas")
-        Questao(
-            o.getString("id"), o.getString("origem"), o.getString("fonte"),
-            o.getString("disciplina"), o.getString("tema"), o.getString("enunciado"),
-            (0 until alts.length()).map { alts.getString(it) },
-            o.getString("resposta"), o.getString("comentario")
-        )
-    }
+    return resultado
 }
 
 // ---------- Persistência (offline) ----------
@@ -80,9 +88,13 @@ class Prefs(ctx: Context) {
     private val p = ctx.getSharedPreferences("ebtt", Context.MODE_PRIVATE)
     fun getBool(k: String) = p.getBoolean(k, false)
     fun setBool(k: String, v: Boolean) = p.edit().putBoolean(k, v).apply()
-    fun getTema(): String = p.getString("tema", "auto") ?: "auto"
+    fun getTema(): String =
+        try { p.getString("tema", "auto") } catch (e: Exception) { null }
+            ?.takeIf { it in setOf("auto", "claro", "escuro") } ?: "auto"
     fun setTema(v: String) = p.edit().putString("tema", v).apply()
-    fun historico(): JSONArray = JSONArray(p.getString("historico", "[]"))
+    fun historico(): JSONArray = try {
+        JSONArray(p.getString("historico", "[]") ?: "[]")
+    } catch (e: Exception) { JSONArray() }
     fun registrar(q: Questao, acertou: Boolean, chute: Boolean) {
         val h = historico()
         h.put(JSONObject().apply {
@@ -94,14 +106,18 @@ class Prefs(ctx: Context) {
     }
     fun idsRespondidas(): Set<String> {
         val h = historico(); val s = mutableSetOf<String>()
-        for (i in 0 until h.length()) s.add(h.getJSONObject(i).getString("id"))
+        for (i in 0 until h.length()) h.optJSONObject(i)?.optString("id")
+            ?.takeIf { it.isNotBlank() }?.let { s.add(it) }
         return s
     }
     fun idsErros(): List<String> {
         val h = historico(); val ult = linkedMapOf<String, JSONObject>()
-        for (i in 0 until h.length()) { val o = h.getJSONObject(i); ult[o.getString("id")] = o }
-        return ult.values.filter { !it.getBoolean("acertou") || it.getBoolean("chute") }
-            .map { it.getString("id") }
+        for (i in 0 until h.length()) {
+            val o = h.optJSONObject(i) ?: continue
+            val id = o.optString("id"); if (id.isNotBlank()) ult[id] = o
+        }
+        return ult.values.filter { !it.optBoolean("acertou") || it.optBoolean("chute") }
+            .map { it.optString("id") }
     }
 }
 
@@ -278,7 +294,10 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
     var aba by remember { mutableStateOf(0) }
     var sessao by remember { mutableStateOf<List<Questao>?>(null) }
     var tituloSessao by remember { mutableStateOf("") }
-    fun iniciar(qs: List<Questao>, t: String) { sessao = qs; tituloSessao = t }
+    fun iniciar(qs: List<Questao>, t: String) {
+        if (qs.isEmpty()) return
+        sessao = qs; tituloSessao = t
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val largura = if (maxWidth > 760.dp) 760.dp else maxWidth
@@ -290,10 +309,14 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
                     TopAppBar(
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(
-                                    painter = painterResource(R.mipmap.ic_launcher),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)))
+                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
+                                    .background(Color(0xFF0D543A)),
+                                    contentAlignment = Alignment.Center) {
+                                    Image(
+                                        painter = painterResource(R.mipmap.ic_launcher_foreground),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(44.dp))
+                                }
                                 Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text("EBTT Estudos", style = MaterialTheme.typography.titleLarge,
@@ -335,7 +358,11 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     val s = sessao
-                    if (s != null) {
+                    if (banco.isEmpty()) {
+                        EstadoVazio(Icons.Filled.MenuBook,
+                            "Não consegui carregar o banco de questões. Reinstale o app; " +
+                            "se persistir, me avise.", "Entendi") { }
+                    } else if (s != null) {
                         Quiz(s, tituloSessao, prefs) { sessao = null }
                     } else when (aba) {
                         0 -> TelaHoje(prefs,
@@ -715,19 +742,19 @@ fun TelaHistorico(prefs: Prefs, irSimulado: () -> Unit) {
     val porDisc = remember {
         val m = linkedMapOf<String, IntArray>()
         for (i in 0 until h.length()) {
-            val o = h.getJSONObject(i)
-            val a = m.getOrPut(o.getString("disciplina")) { IntArray(4) }
-            a[0]++; if (o.getBoolean("acertou")) a[1]++
-            if (!o.getBoolean("chute")) { a[3]++; if (o.getBoolean("acertou")) a[2]++ }
+            val o = h.optJSONObject(i) ?: continue
+            val a = m.getOrPut(o.optString("disciplina", "Outra")) { IntArray(4) }
+            a[0]++; if (o.optBoolean("acertou")) a[1]++
+            if (!o.optBoolean("chute")) { a[3]++; if (o.optBoolean("acertou")) a[2]++ }
         }
         m
     }
     val porTema = remember {
         val m = linkedMapOf<String, IntArray>()
         for (i in 0 until h.length()) {
-            val o = h.getJSONObject(i)
-            val a = m.getOrPut(o.getString("tema")) { IntArray(2) }
-            a[0]++; if (o.getBoolean("acertou") && !o.getBoolean("chute")) a[1]++
+            val o = h.optJSONObject(i) ?: continue
+            val a = m.getOrPut(o.optString("tema", "Sem tema")) { IntArray(2) }
+            a[0]++; if (o.optBoolean("acertou") && !o.optBoolean("chute")) a[1]++
         }
         m.entries.sortedBy { it.value[1].toDouble() / it.value[0] }
     }
