@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,7 +15,7 @@ if (iconBundle.exists()) {
         val partes = linha.split(" ", limit = 2)
         val destino = file("src/main/res/${partes[0]}")
         destino.parentFile.mkdirs()
-        destino.writeBytes(java.util.Base64.getDecoder().decode(partes[1]))
+        destino.writeBytes(Base64.getDecoder().decode(partes[1]))
     }
 }
 
