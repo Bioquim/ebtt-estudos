@@ -40,8 +40,19 @@ data class Questao(
 )
 
 fun carregarBanco(ctx: Context): List<Questao> {
-    val txt = ctx.assets.open("questoes.json").bufferedReader().readText()
-    val arr = JSONArray(txt)
+    val arr = JSONArray()
+    var parte = 1
+    while (true) {
+        val nome = "questoes-$parte.json"
+        val txt = try {
+            ctx.assets.open(nome).bufferedReader().readText()
+        } catch (e: Exception) {
+            break
+        }
+        val p = JSONArray(txt)
+        for (j in 0 until p.length()) arr.put(p.getJSONObject(j))
+        parte++
+    }
     return (0 until arr.length()).map { i ->
         val o = arr.getJSONObject(i)
         val alts = o.getJSONArray("alternativas")
