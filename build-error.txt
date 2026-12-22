@@ -1,0 +1,13 @@
+org.gradle.internal.exceptions.LocationAwareException: Build file '/home/runner/work/ebtt-estudos/ebtt-estudos/app/build.gradle.kts' line: 16
+Script compilation error:
+
+  Line 16:         destino.writeBytes(java.util.Base64.getDecoder().decode(partes[1]))
+                                           ^ Unresolved reference: util
+
+1 error
+org.gradle.kotlin.dsl.support.ScriptCompilationException: Script compilation error:
+
+  Line 16:         destino.writeBytes(java.util.Base64.getDecoder().decode(partes[1]))
+                                           ^ Unresolved reference: util
+
+1 error
