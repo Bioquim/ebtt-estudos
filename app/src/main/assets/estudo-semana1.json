@@ -1,0 +1,532 @@
+{
+ "temas": [
+  {
+   "disciplina": "Biologia",
+   "ficha": {
+    "banca": [
+     "Deduzir genótipos dos parentais a partir da proporção fenotípica da prole, como em COPEVE 2026 — IFAL · Q21 · gabarito definitivo (vermelhas × vermelhas gerando 3:1, logo ambos heterozigotos).",
+     "Probabilidade combinada de condição genética e sexo do filho, como em FUNDATEC 2024 — IFSC · Q26 · gabarito definitivo (homem afetado filho de pais normais × mulher heterozigota: filho afetado e do sexo masculino).",
+     "Heredograma e padrão de herança: casal normal com filha afetada aponta autossômica recessiva, sem excluir sozinho padrões menos frequentes (IFSULDEMINAS 2026 — Biologia II · Q26 · gabarito definitivo oficial).",
+     "Herança recessiva ligada ao X (hemofilia, daltonismo): risco diferente para filhas e filhos e papel da mãe portadora, como em FUNDATEC 2023 — IFFarroupilha (Genética) · Q24 · gabarito definitivo retificado.",
+     "Diibridismo com segregação independente: proporção 9:3:3:1 e probabilidades de cada classe fenotípica/genotípica sem montar o quadro inteiro.",
+     "Cruzamento-teste e probabilidade condicional: filho normal de casal Aa × Aa tem 2/3 de chance de ser portador, não 1/2."
+    ],
+    "conceitos": [
+     {
+      "texto": "Na 1ª lei de Mendel, os dois alelos de um loco se separam na meiose e cada gameta recebe um deles. Aa × Aa gera genótipos 1 AA : 2 Aa : 1 aa e, com dominância completa, fenótipos 3 dominantes : 1 recessivo. Aa × aa gera 1 Aa : 1 aa, ou seja, 1:1 nos fenótipos. Proporção observada na prole permite inferir o genótipo parental: dominantes que geram recessivo são necessariamente heterozigotos.",
+      "titulo": "Segregação e monoibridismo"
+     },
+     {
+      "texto": "Eventos independentes que devem ocorrer juntos ('e') multiplicam: P(A e B) = P(A) × P(B). Eventos mutuamente exclusivos que satisfazem o pedido ('ou') somam: P(A ou B) = P(A) + P(B). Exemplo: em Aa × Aa, P(filho aa) = 1/2 (alelo a do pai) × 1/2 (alelo a da mãe) = 1/4. P(filho AA ou Aa) = 1/4 + 1/2 = 3/4. Antes de calcular, traduza o enunciado: 'e' multiplica, 'ou' soma, 'pelo menos um' pede o complementar, 1 − P(nenhum).",
+      "titulo": "Regra do 'e' e regra do 'ou' — passo a passo"
+     },
+     {
+      "texto": "Quando o fenótipo já é conhecido, o espaço amostral encolhe e as probabilidades são recalculadas dentro dele. Em Aa × Aa, os filhos normais são AA (1/4), Aa (1/2) e nunca aa; logo P(portador | normal) = (1/2) ÷ (3/4) = 2/3, e P(AA | normal) = 1/3. É o erro clássico responder 1/2: esse é o valor antes de saber que a criança é normal. O mesmo raciocínio vale para a irmã normal de um afetado por doença autossômica recessiva: 2/3 de chance de ser portadora.",
+      "titulo": "Probabilidade condicional: o 2/3 do portador"
+     },
+     {
+      "texto": "Casal Aa × Aa (doença autossômica recessiva): cada filho tem 1/4 de ser afetado (aa), 1/2 de ser portador (Aa) e 3/4 de ser clinicamente normal, independentemente do sexo. Se a pergunta pede afetado E do sexo masculino, multiplique por 1/2: 1/4 × 1/2 = 1/8; se pede afetado, sendo menino já sabido, volta a ser 1/4. Cada gestação é independente: ter um filho afetado não 'gasta' nem aumenta a chance do próximo, que continua 1/4.",
+      "titulo": "Filho afetado, filho portador e sexo"
+     },
+     {
+      "texto": "Para descobrir se um indivíduo de fenótipo dominante é AA ou Aa, cruza-se com o homozigoto recessivo aa. Se for AA, toda a prole é Aa e dominante; se for Aa, espera-se 1/2 Aa dominante : 1/2 aa recessiva. Um único descendente recessivo prova que o testado é heterozigoto. Já prole toda dominante não prova homozigose: com n filhos, a chance de um Aa gerar só dominantes por acaso é (1/2)^n, que diminui, mas nunca chega a zero.",
+      "titulo": "Cruzamento-teste"
+     },
+     {
+      "texto": "Com dois locos em cromossomos diferentes (segregação independente, 2ª lei), AaBb × AaBb gera fenótipos 9 A_B_ : 3 A_bb : 3 aaB_ : 1 aabb. O atalho é tratar cada loco separado e multiplicar: P(A_) = 3/4 e P(B_) = 3/4, logo P(A_B_) = 3/4 × 3/4 = 9/16; P(aabb) = 1/4 × 1/4 = 1/16. Para genótipo exato, o mesmo: P(AaBb) = 1/2 × 1/2 = 1/4. A proporção 9:3:3:1 só vale com dominância completa nos dois locos, segregação independente e viabilidade igual dos genótipos.",
+      "titulo": "Diibridismo e a proporção 9:3:3:1"
+     },
+     {
+      "texto": "Na recessiva ligada ao X, o homem é hemizigoto: X^aY é afetado e transmite X^a a todas as filhas e Y a todos os filhos. Mãe portadora X^AX^a × pai normal: 1/2 dos filhos homens afetados, 1/2 das filhas portadoras, nenhuma filha afetada. Mãe portadora × pai afetado: 1/2 das filhas afetadas e 1/2 dos filhos afetados. No heredograma, pais normais com filho afetado indicam recessiva; afetados em todas as gerações, sem saltos, sugerem dominante; homem afetado nunca transmite alelo do X ao filho.",
+      "titulo": "Herança ligada ao X e leitura de heredograma"
+     },
+     {
+      "texto": "Na dominância incompleta, o heterozigoto tem fenótipo intermediário e Aa × Aa dá 1:2:1 também nos fenótipos. Na codominância, os dois alelos se expressam, como no sistema ABO: I^A e I^B são codominantes entre si e dominantes sobre i. Cruzamento I^Ai × I^Bi gera 1/4 I^AI^B (AB), 1/4 I^Ai (A), 1/4 I^Bi (B) e 1/4 ii (O). Fenótipo dominante, portanto, não é sinônimo de homozigoto, e 'dominante' descreve relação entre alelos, não frequência na população.",
+      "titulo": "Dominância incompleta, codominância e alelos múltiplos"
+     }
+    ],
+    "pegadinhas": [
+     "Falso: filho normal de Aa × Aa tem 1/2 de chance de ser portador — o certo é 2/3, porque o aa está excluído pelo fenótipo normal.",
+     "Falso: se o primeiro filho nasceu afetado, o segundo tem menos chance de ser afetado — o certo é que cada gestação é independente e a chance segue 1/4 em Aa × Aa.",
+     "Falso: cruzamento-teste com prole toda dominante prova que o indivíduo é AA — o certo é que apenas torna a heterozigose improvável, com chance (1/2)^n de um Aa não gerar recessivo em n filhos.",
+     "Falso: pai hemofílico transmite o alelo da hemofilia aos filhos homens — o certo é que ele transmite o Y aos filhos e o X^a a todas as filhas, que serão ao menos portadoras.",
+     "Falso: a proporção 9:3:3:1 aparece em qualquer cruzamento de dois genes — o certo é que ela exige segregação independente; genes ligados no mesmo cromossomo desviam dessa proporção.",
+     "Falso: alelo dominante é o mais comum na população — o certo é que dominância é relação de expressão no heterozigoto; alelo dominante pode ser raro, como o da doença de Huntington."
+    ],
+    "resumo": "Mendel se resolve com três gestos: escrever os genótipos, listar os gametas e só então calcular. A 1ª lei dá o 3:1 fenotípico e o 1:2:1 genotípico do monoibridismo; a 2ª, com segregação independente, dá o 9:3:3:1 do diibridismo, que também sai multiplicando as probabilidades de cada loco separado. A regra do 'e' multiplica eventos independentes simultâneos, a do 'ou' soma alternativas exclusivas, e 'pelo menos um' se resolve pelo complementar. Quando o fenótipo já é conhecido, a conta é condicional: o filho normal de Aa × Aa é portador com probabilidade 2/3. O cruzamento-teste com aa revela heterozigose ao primeiro descendente recessivo, mas prole só dominante nunca prova homozigose. Na herança recessiva ligada ao X, o risco depende do sexo porque o homem é hemizigoto e o pai não passa o X aos filhos. Dominância incompleta e codominância mudam a leitura fenotípica sem mudar a segregação dos alelos. Em prova, o enunciado costuma esconder a conta numa frase: traduza 'e', 'ou', 'sendo normal', 'do sexo masculino' antes de montar qualquer quadro."
+   },
+   "flashcards": [
+    {
+     "frente": "Aa × Aa: proporções genotípica e fenotípica (dominância completa)?",
+     "verso": "Genótipos 1 AA : 2 Aa : 1 aa; fenótipos 3 dominantes : 1 recessivo."
+    },
+    {
+     "frente": "Quando multiplicar e quando somar probabilidades?",
+     "verso": "'E' (eventos independentes juntos) multiplica; 'ou' (alternativas exclusivas) soma."
+    },
+    {
+     "frente": "Cálculo: Aa × Aa, probabilidade de filho aa?",
+     "verso": "1/2 (a do pai) × 1/2 (a da mãe) = 1/4."
+    },
+    {
+     "frente": "Filho normal de Aa × Aa: chance de ser portador?",
+     "verso": "2/3. Excluído o aa, restam AA (1/4) e Aa (1/2): (1/2) ÷ (3/4) = 2/3."
+    },
+    {
+     "frente": "Cálculo: Aa × Aa, filho afetado (aa) e do sexo masculino?",
+     "verso": "1/4 × 1/2 = 1/8. Se o sexo já é sabido, a chance de afetado volta a 1/4."
+    },
+    {
+     "frente": "Cálculo: AaBb × AaBb, probabilidade de aabb e de AaBb?",
+     "verso": "aabb = 1/4 × 1/4 = 1/16; AaBb = 1/2 × 1/2 = 1/4, tratando cada loco separado."
+    },
+    {
+     "frente": "O que é cruzamento-teste e o que ele prova?",
+     "verso": "Cruzar o dominante com aa. Um descendente recessivo prova heterozigose; prole toda dominante não prova AA."
+    },
+    {
+     "frente": "Dois dominantes geram descendente recessivo. Genótipos dos pais?",
+     "verso": "Ambos heterozigotos (Aa × Aa): só assim surge o aa."
+    },
+    {
+     "frente": "Mãe portadora de hemofilia × pai normal: risco dos filhos?",
+     "verso": "1/2 dos filhos homens hemofílicos; 1/2 das filhas portadoras; nenhuma filha hemofílica."
+    },
+    {
+     "frente": "Pai hemofílico transmite o alelo a quem?",
+     "verso": "A todas as filhas (X^a); aos filhos transmite o Y, sem o alelo."
+    },
+    {
+     "frente": "Pais normais com filha afetada: padrão mais compatível?",
+     "verso": "Autossômica recessiva, com os dois pais portadores; o heredograma sozinho nem sempre exclui padrões raros."
+    },
+    {
+     "frente": "Condições para a proporção 9:3:3:1?",
+     "verso": "Dois locos com segregação independente, dominância completa nos dois e viabilidade igual dos genótipos."
+    },
+    {
+     "frente": "Dominância incompleta × codominância?",
+     "verso": "Incompleta: heterozigoto intermediário. Codominância: os dois alelos se expressam, como I^A e I^B no ABO."
+    },
+    {
+     "frente": "I^Ai × I^Bi: fenótipos da prole?",
+     "verso": "1/4 AB, 1/4 A, 1/4 B e 1/4 O."
+    },
+    {
+     "frente": "'Pelo menos um' em probabilidade: como calcular?",
+     "verso": "Pelo complementar: 1 − P(nenhum). Evita somar caso a caso."
+    }
+   ],
+   "id": "s1-genetica-mendel",
+   "padrao": {
+    "bloco": "Específico de Biologia",
+    "referencia": "Genética (Mendel, interações, ligação gênica, herança ligada ao sexo e genética de populações) está no núcleo presente em praticamente todos os 15 programas de edital EBTT 2025–2026 levantados (13–15 de 15) e no programa do IFF 52/2026, no item de divisões celulares/genética. O recorte desta ficha é a base mendeliana com cálculo, que sustenta os demais subtópicos."
+   },
+   "semana": 1,
+   "titulo": "Genética: Mendel e probabilidades",
+   "videos": [
+    {
+     "titulo": "1ª e 2ª leis de Mendel — resumo e comparação",
+     "canal": "Biologia com Samuel Cunha",
+     "url": "https://www.youtube.com/watch?v=EN8srOjtQpw"
+    },
+    {
+     "titulo": "2ª lei de Mendel — aula de genética",
+     "canal": "Biologia com Samuel Cunha",
+     "url": "https://www.youtube.com/watch?v=CVqfMN0ypoQ"
+    }
+   ]
+  },
+  {
+   "disciplina": "Biologia",
+   "ficha": {
+    "banca": [
+     "Especializações de membrana e junções celulares: desmossomos como 'rebite' e junções compactas barrando o espaço entre células, como em FUNDATEC 2024 — IFSC · Q22 · gabarito definitivo.",
+     "Mobilidade lateral das proteínas na bicamada, demonstrada por FRAP (fotoclareamento), como em COPEVE 2026 — IFAL · Q31 · gabarito definitivo.",
+     "Relação estrutura–função de organelas em assertivas para julgar, trocando a função de uma organela pela de outra, como em FUNDATEC 2024 — IFSC · Q23 · gabarito definitivo.",
+     "Lisossomos e digestão intracelular: ruptura e autólise, enzimas hidrolíticas ácidas, como em IFMT 2021 · Q21 · gabarito definitivo (via espelho QConcursos do documento oficial do IFMT; no site do IFMT só o preliminar foi localizado).",
+     "Transporte através da membrana: difusão simples × facilitada × transporte ativo, osmose e tonicidade, bomba de Na+/K+.",
+     "Sistema de endomembranas: retículo rugoso e liso, complexo de Golgi, lisossomos e via secretora; mitocôndrias e cloroplastos com DNA próprio."
+    ],
+    "conceitos": [
+     {
+      "texto": "A membrana plasmática é uma bicamada de fosfolipídios com cabeças hidrofílicas voltadas para os meios aquosos e caudas hidrofóbicas para o interior. Proteínas integrais atravessam a bicamada e proteínas periféricas se associam a uma das faces; carboidratos de glicoproteínas e glicolipídios ficam na face externa, formando o glicocálice. Lipídios e muitas proteínas difundem lateralmente no plano da membrana, como mostra a recuperação de fluorescência no FRAP. O colesterol, em células animais, modula a fluidez: restringe o movimento em temperaturas altas e impede o empacotamento rígido em temperaturas baixas.",
+      "titulo": "Modelo do mosaico fluido"
+     },
+     {
+      "texto": "A bicamada é permeável a moléculas pequenas e apolares (O2, CO2) e pouco permeável a íons e moléculas polares grandes, que dependem de proteínas transportadoras. Na difusão simples, o soluto atravessa a favor do gradiente, sem gasto de ATP e sem proteína. Na difusão facilitada, canais e carreadores aceleram a passagem, ainda a favor do gradiente e sem ATP, com saturação e especificidade. Osmose é a difusão da água através de membrana semipermeável, do meio hipotônico para o hipertônico em relação ao soluto que não atravessa.",
+      "titulo": "Permeabilidade seletiva e transporte passivo"
+     },
+     {
+      "texto": "Transporte ativo move soluto contra o gradiente eletroquímico, com gasto de energia. No ativo primário, a própria proteína hidrolisa ATP: a bomba de Na+/K+ exporta 3 Na+ e importa 2 K+ por ATP, mantendo o potencial de membrana e o gradiente de Na+. No ativo secundário (cotransporte), o gradiente de um íon, criado por uma bomba, arrasta outro soluto, como na captação de glicose acoplada ao Na+. Endocitose, fagocitose, pinocitose e exocitose movem material em vesículas, também com gasto de energia.",
+      "titulo": "Transporte ativo e bomba de Na+/K+"
+     },
+     {
+      "texto": "Junções compactas (oclusivas) selam o espaço entre células epiteliais e impedem a passagem paracelular de solutos. Desmossomos ancoram células vizinhas com grande resistência mecânica, ligados a filamentos intermediários, como 'rebites' em tecidos sob tração. Junções comunicantes (gap) são canais que ligam o citoplasma de células adjacentes, permitindo passagem de íons e moléculas pequenas. Microvilosidades ampliam a superfície de absorção e são sustentadas por filamentos de actina; cílios e flagelos, de microtúbulos em arranjo 9+2, movem a célula ou o meio sobre ela.",
+      "titulo": "Junções e especializações de superfície"
+     },
+     {
+      "texto": "O retículo endoplasmático rugoso, com ribossomos aderidos, sintetiza proteínas de membrana, de secreção e lisossomais, além de iniciar sua modificação. O retículo liso sintetiza lipídios e esteroides, desintoxica substâncias e armazena Ca2+ em células musculares. O complexo de Golgi recebe vesículas do retículo, modifica e seleciona proteínas e lipídios e os despacha em vesículas para a membrana, para secreção ou para lisossomos. Lisossomos são vesículas ácidas com hidrolases que digerem material endocitado e organelas velhas (autofagia); sua ruptura extensa leva à autólise.",
+      "titulo": "Sistema de endomembranas"
+     },
+     {
+      "texto": "Mitocôndrias têm membrana externa lisa e membrana interna pregueada em cristas, onde ficam a cadeia transportadora de elétrons e a ATP-sintase; a matriz abriga enzimas do ciclo de Krebs. Cloroplastos têm tilacoides empilhados em grana, com os fotossistemas nas membranas, e o estroma, onde ocorre o ciclo de Calvin. Ambos têm DNA circular próprio, ribossomos semelhantes aos bacterianos e se dividem por fissão, evidências da origem endossimbiótica a partir de bactérias. Peroxissomos, sem DNA próprio, oxidam ácidos graxos e degradam H2O2 pela catalase.",
+      "titulo": "Mitocôndrias, cloroplastos e endossimbiose"
+     },
+     {
+      "texto": "O citoesqueleto reúne microfilamentos de actina (forma, movimento amebóide, citocinese, microvilosidades), filamentos intermediários (resistência mecânica, ancoragem em desmossomos) e microtúbulos de tubulina (transporte intracelular, fuso mitótico, cílios e flagelos). O núcleo é delimitado por envelope de dupla membrana com poros que controlam a troca com o citoplasma. No nucléolo são produzidos os RNA ribossomais e montadas as subunidades dos ribossomos, que depois saem para o citoplasma. Ribossomos livres sintetizam proteínas citosólicas; os aderidos ao retículo, proteínas da via secretora.",
+      "titulo": "Citoesqueleto e núcleo"
+     }
+    ],
+    "pegadinhas": [
+     "Falso: difusão facilitada gasta ATP porque usa proteína — o certo é que ela é a favor do gradiente e não consome ATP; quem gasta é o transporte ativo.",
+     "Falso: a bomba de Na+/K+ troca 3 K+ por 2 Na+ — o certo é o inverso: saem 3 Na+ e entram 2 K+ por ATP hidrolisado.",
+     "Falso: o complexo de Golgi dá origem aos ribossomos — o certo é que as subunidades ribossomais são montadas no nucléolo; o Golgi modifica e despacha proteínas e lipídios.",
+     "Falso: lisossomos têm DNA próprio, como mitocôndrias — o certo é que DNA próprio é de mitocôndrias e cloroplastos; lisossomos vêm da via do retículo e do Golgi.",
+     "Falso: em meio hipertônico a célula animal incha — o certo é que ela perde água e murcha; incha em meio hipotônico, podendo romper por não ter parede.",
+     "Falso: proteínas de membrana são fixas numa bicamada rígida — o certo é que há difusão lateral, evidenciada pela recuperação de fluorescência no FRAP."
+    ],
+    "resumo": "A membrana é um mosaico fluido: bicamada fosfolipídica seletivamente permeável, com proteínas integrais e periféricas que se movem lateralmente e carboidratos voltados para fora. Moléculas apolares pequenas difundem livremente; íons e polares dependem de canais e carreadores, na difusão facilitada a favor do gradiente e sem ATP. Contra o gradiente, só com energia: a bomba de Na+/K+ exporta 3 Na+ e importa 2 K+ por ATP e sustenta gradientes usados pelo cotransporte. Osmose move água para o lado hipertônico em soluto impermeante, e a tonicidade decide se a célula incha, murcha ou se mantém. Junções compactas selam, desmossomos ancoram e junções gap comunicam células vizinhas. Por dentro, retículo rugoso e liso, Golgi e lisossomos formam a via de síntese, modificação, despacho e digestão. Mitocôndrias e cloroplastos, com DNA circular e ribossomos próprios, guardam a marca da endossimbiose. Citoesqueleto e núcleo completam o quadro: forma, movimento, transporte interno e comando da síntese proteica."
+   },
+   "flashcards": [
+    {
+     "frente": "O que o experimento de FRAP demonstra?",
+     "verso": "A mobilidade lateral das proteínas na bicamada: a fluorescência da área clareada se recupera por difusão das proteínas vizinhas."
+    },
+    {
+     "frente": "Difusão simples × facilitada × transporte ativo?",
+     "verso": "Simples: sem proteína, a favor do gradiente. Facilitada: com canal/carreador, a favor, sem ATP. Ativo: contra o gradiente, com energia."
+    },
+    {
+     "frente": "Bomba de Na+/K+: estequiometria?",
+     "verso": "3 Na+ para fora e 2 K+ para dentro por ATP hidrolisado."
+    },
+    {
+     "frente": "Osmose: a água se move para onde?",
+     "verso": "Do meio hipotônico para o hipertônico em relação ao soluto que não atravessa a membrana."
+    },
+    {
+     "frente": "Célula animal em meio hipotônico e hipertônico?",
+     "verso": "Hipotônico: ganha água e pode romper. Hipertônico: perde água e murcha."
+    },
+    {
+     "frente": "Desmossomos × junções compactas × junções gap?",
+     "verso": "Desmossomos ancoram com resistência mecânica; compactas selam o espaço intercelular; gap ligam citoplasmas por canais."
+    },
+    {
+     "frente": "Retículo rugoso × retículo liso?",
+     "verso": "Rugoso: proteínas de membrana/secreção, com ribossomos. Liso: lipídios e esteroides, desintoxicação e reserva de Ca2+."
+    },
+    {
+     "frente": "Função do complexo de Golgi?",
+     "verso": "Modificar, selecionar e despachar proteínas e lipídios em vesículas para membrana, secreção ou lisossomos."
+    },
+    {
+     "frente": "Lisossomos: conteúdo e papel da ruptura?",
+     "verso": "Hidrolases ácidas de digestão intracelular; ruptura extensa digere a própria célula (autólise)."
+    },
+    {
+     "frente": "Evidências da endossimbiose em mitocôndrias e cloroplastos?",
+     "verso": "DNA circular próprio, ribossomos semelhantes aos bacterianos, dupla membrana e divisão por fissão."
+    },
+    {
+     "frente": "Onde ficam cadeia transportadora e ciclo de Krebs?",
+     "verso": "Cadeia e ATP-sintase na membrana interna/cristas; Krebs na matriz mitocondrial."
+    },
+    {
+     "frente": "Três componentes do citoesqueleto e um papel de cada?",
+     "verso": "Actina: forma e citocinese. Filamentos intermediários: resistência mecânica. Microtúbulos: fuso, transporte, cílios e flagelos."
+    },
+    {
+     "frente": "Função do nucléolo?",
+     "verso": "Produzir RNA ribossomal e montar as subunidades dos ribossomos."
+    },
+    {
+     "frente": "Papel do colesterol na membrana animal?",
+     "verso": "Modula a fluidez: limita o movimento em calor e evita rigidez em frio."
+    }
+   ],
+   "id": "s1-biologia-celular",
+   "padrao": {
+    "bloco": "Específico de Biologia",
+    "referencia": "Biologia celular e bioquímica (membranas, organelas, biomoléculas, enzimas) estão no núcleo presente em praticamente todos os 15 programas de edital EBTT 2025–2026 levantados (13–15 de 15) e abrem o programa do IFF 52/2026. O recorte é membrana, transporte, junções e organelas, no nível das questões reais do banco."
+   },
+   "semana": 1,
+   "titulo": "Biologia celular e membranas",
+   "videos": [
+    {
+     "titulo": "Membrana plasmática e organelas",
+     "canal": "Descomplica",
+     "url": "https://www.youtube.com/watch?v=Tgkw1xDEhM0"
+    },
+    {
+     "titulo": "Célula: estrutura básica, membrana e organelas",
+     "canal": "Curso Enem Gratuito · Profa. Claudia Aguiar",
+     "url": "https://www.youtube.com/watch?v=kq-OgPON9Ms"
+    }
+   ]
+  },
+  {
+   "disciplina": "Legislação e EPT",
+   "ficha": {
+    "banca": [
+     "Finalidades e características do art. 6º em questão de 'assinale a INCORRETA', com uma alternativa trocando um termo da lei, como em IFPI 2016 — Edital 80/2016 · Q11 · gabarito definitivo (CSEP/IFPI) — identificação confirmada pela capa do arquivo prova_biologia.pdf (Edital 80/2016, campi Corrente, Picos, Uruçuí e São Raimundo Nonato).",
+     "Objetivos do art. 7º em questão de 'NÃO é objetivo', com distrator trocando 'pesquisa aplicada' por 'pesquisa básica', como em IFPI 2022 — Edital 73/2022 · Q13 · gabarito definitivo.",
+     "Reconhecer uma finalidade verdadeira entre alternativas inventadas, como em FUNDATEC 2024 — IFSC · Q9 · gabarito definitivo (centro de excelência no ensino de ciências).",
+     "Estrutura e órgãos: Reitoria como órgão executivo, composta por 1 Reitor e 5 Pró-Reitores, como em IFSULDEMINAS 2026 — Biologia II · Q19 · gabarito definitivo oficial.",
+     "Percentuais do art. 8º: mínimo de 50% das vagas para educação profissional técnica de nível médio e mínimo de 20% para licenciaturas.",
+     "Natureza jurídica, autonomia e equiparação às universidades federais para regulação, avaliação e supervisão."
+    ],
+    "conceitos": [
+     {
+      "texto": "A Lei nº 11.892, de 29 de dezembro de 2008, institui a Rede Federal de Educação Profissional, Científica e Tecnológica e cria os Institutos Federais de Educação, Ciência e Tecnologia. A Rede é constituída pelos Institutos Federais, pela Universidade Tecnológica Federal do Paraná, pelos Centros Federais de Educação Tecnológica Celso Suckow da Fonseca (RJ) e de Minas Gerais, pelas escolas técnicas vinculadas às universidades federais e pelo Colégio Pedro II. Os Institutos Federais foram criados a partir da integração e transformação de instituições federais já existentes, como CEFETs, escolas agrotécnicas e escolas técnicas vinculadas.",
+      "titulo": "O que a lei institui e cria"
+     },
+     {
+      "texto": "Os Institutos Federais são autarquias federais vinculadas ao Ministério da Educação, com autonomia administrativa, patrimonial, financeira, didático-pedagógica e disciplinar. São instituições de educação superior, básica e profissional, pluricurriculares e multicampi, especializadas na oferta de educação profissional e tecnológica nas diferentes modalidades de ensino, conjugando conhecimentos técnicos e tecnológicos com as suas práticas pedagógicas. Para efeito da incidência das disposições que regem a regulação, a avaliação e a supervisão das instituições e dos cursos de educação superior, os Institutos Federais são equiparados às universidades federais.",
+      "titulo": "Natureza jurídica e equiparação"
+     },
+     {
+      "texto": "O art. 6º lista as finalidades e características dos Institutos Federais: ofertar educação profissional e tecnológica em todos os níveis e modalidades, com ênfase no desenvolvimento socioeconômico local, regional e nacional; desenvolver a educação profissional e tecnológica como processo educativo e produtivo de geração e adaptação de soluções técnicas e tecnológicas às demandas sociais; promover a integração e a verticalização da educação básica à educação profissional e à educação superior; constituir-se em centro de excelência na oferta do ensino de ciências, em geral, e de ciências aplicadas, em particular; qualificar-se como centro de referência no apoio à oferta do ensino de ciências nas instituições públicas de ensino; promover a produção, o desenvolvimento e a transferência de tecnologias sociais, notadamente as voltadas à preservação do meio ambiente; e realizar e estimular a pesquisa aplicada, a produção cultural, o empreendedorismo, o cooperativismo e o desenvolvimento científico e tecnológico.",
+      "titulo": "Finalidades e características (art. 6º)"
+     },
+     {
+      "texto": "O art. 7º detalha os objetivos, entre eles: ministrar educação profissional técnica de nível médio, prioritariamente em cursos integrados, para concluintes do ensino fundamental e para o público da educação de jovens e adultos; ministrar cursos de formação inicial e continuada de trabalhadores; realizar pesquisas aplicadas e estimular soluções técnicas e tecnológicas, estendendo os benefícios à comunidade; desenvolver atividades de extensão; estimular e apoiar processos educativos que levem à geração de trabalho e renda e à emancipação do cidadão; e atuar como instituição acreditadora e certificadora de competências profissionais. Na educação superior, os objetivos incluem cursos superiores de tecnologia, bacharelado e engenharia, licenciatura e programas especiais de formação pedagógica, além de pós-graduação lato sensu e stricto sensu (mestrado e doutorado).",
+      "titulo": "Objetivos (art. 7º)"
+     },
+     {
+      "texto": "No desenvolvimento de sua ação acadêmica, o Instituto Federal deve garantir, em cada exercício, o mínimo de 50% de suas vagas para atender aos objetivos da educação profissional técnica de nível médio, prioritariamente em cursos integrados. Deve garantir também o mínimo de 20% de suas vagas para atender aos objetivos de formação de professores para a educação básica, sobretudo nas áreas de ciências e matemática, e para a educação profissional. São mínimos legais, não tetos: o restante das vagas se destina aos demais cursos e programas da instituição, sem percentual fixo definido nesse artigo.",
+      "titulo": "Percentuais de vagas (art. 8º)"
+     },
+     {
+      "texto": "Os órgãos superiores dos Institutos Federais são o Conselho Superior, de caráter consultivo e deliberativo, e o Colégio de Dirigentes, de caráter consultivo. O órgão executivo é a Reitoria, composta por 1 Reitor e 5 Pró-Reitores, e a administração é exercida também pelos órgãos de apoio às atividades acadêmicas e administrativas, conforme o estatuto de cada instituição. Os campi são as unidades que integram o Instituto Federal, com organização própria prevista no estatuto e no regimento geral, o que expressa o caráter multicampi da instituição. A criação de novas instituições federais de educação profissional e tecnológica e a expansão das existentes levam em conta o modelo de Instituto Federal, observados os parâmetros e normas do Ministério da Educação.",
+      "titulo": "Estrutura: órgãos superiores, Reitoria e campi"
+     },
+     {
+      "texto": "A marca do modelo é a verticalização: o mesmo instituto oferta da educação básica e técnica à graduação e à pós-graduação, otimizando infraestrutura física, quadros de pessoal e recursos de gestão. A pesquisa prevista na lei é a aplicada, voltada a soluções técnicas e tecnológicas e ao desenvolvimento local e regional, articulada com ensino e extensão. A extensão aparece como objetivo próprio, inclusive no apoio a processos educativos de geração de trabalho e renda e no desenvolvimento de tecnologias sociais. É esse desenho, e não o de uma universidade ou escola técnica isolada, que as questões cobram ao trocar termos como 'pesquisa básica', 'educação privada' ou 'ensino apenas técnico'.",
+      "titulo": "Verticalização, pesquisa aplicada e extensão"
+     }
+    ],
+    "pegadinhas": [
+     "Falso: os Institutos Federais são fundações ou empresas públicas — o certo é que são autarquias federais vinculadas ao MEC, com autonomia administrativa, patrimonial, financeira, didático-pedagógica e disciplinar.",
+     "Falso: o objetivo é realizar prioritariamente pesquisa básica — o certo é que a lei fala em pesquisa aplicada, produção cultural, empreendedorismo, cooperativismo e desenvolvimento científico e tecnológico.",
+     "Falso: são 50% das vagas para licenciatura e 20% para o técnico — o certo é o inverso: mínimo de 50% para educação profissional técnica de nível médio e mínimo de 20% para formação de professores/licenciaturas.",
+     "Falso: os percentuais do art. 8º são tetos ou somam 100% com um terceiro percentual fixo — o certo é que são mínimos garantidos em cada exercício, e o restante vai aos demais cursos sem percentual fixo no artigo.",
+     "Falso: Instituto Federal só oferta ensino técnico de nível médio — o certo é que oferta educação básica, profissional e superior, incluindo tecnologia, bacharelado, licenciatura e pós-graduação lato e stricto sensu.",
+     "Falso: a equiparação às universidades federais é para todos os fins — o certo é que ela vale para regulação, avaliação e supervisão das instituições e dos cursos de educação superior."
+    ],
+    "resumo": "A Lei 11.892/2008, de 29 de dezembro de 2008, institui a Rede Federal de Educação Profissional, Científica e Tecnológica e cria os Institutos Federais a partir da integração de instituições federais existentes. Os IFs são autarquias federais vinculadas ao MEC, pluricurriculares e multicampi, com autonomia administrativa, patrimonial, financeira, didático-pedagógica e disciplinar, equiparados às universidades federais para regulação, avaliação e supervisão da educação superior. O art. 6º fixa finalidades e características, como ofertar EPT em todos os níveis e modalidades, verticalizar da educação básica à superior, ser centro de excelência no ensino de ciências e realizar pesquisa aplicada. O art. 7º desdobra os objetivos: técnico de nível médio prioritariamente integrado, formação inicial e continuada, cursos superiores de tecnologia, bacharelado, licenciatura, pós-graduação lato e stricto sensu, pesquisa aplicada, extensão e certificação de competências. O art. 8º garante, em cada exercício, mínimo de 50% das vagas para a educação profissional técnica de nível médio e mínimo de 20% para formação de professores, sobretudo em ciências e matemática, e para a educação profissional. A estrutura tem Conselho Superior e Colégio de Dirigentes como órgãos superiores e a Reitoria, com 1 Reitor e 5 Pró-Reitores, como órgão executivo, articulando os campi. Em prova, a cobrança é de leitura fina: trocar 'aplicada' por 'básica', inverter os percentuais ou reduzir o IF a escola técnica são os distratores clássicos."
+   },
+   "flashcards": [
+    {
+     "frente": "Lei 11.892/2008: data e o que ela faz?",
+     "verso": "29 de dezembro de 2008; institui a Rede Federal de EPT e cria os Institutos Federais."
+    },
+    {
+     "frente": "Natureza jurídica dos Institutos Federais?",
+     "verso": "Autarquias federais vinculadas ao MEC, pluricurriculares e multicampi."
+    },
+    {
+     "frente": "Quais autonomias a lei reconhece aos IFs?",
+     "verso": "Administrativa, patrimonial, financeira, didático-pedagógica e disciplinar."
+    },
+    {
+     "frente": "Equiparação às universidades federais: para quais fins?",
+     "verso": "Regulação, avaliação e supervisão das instituições e dos cursos de educação superior."
+    },
+    {
+     "frente": "Art. 6º trata de quê? Cite duas finalidades.",
+     "verso": "Finalidades e características. Ex.: ofertar EPT em todos os níveis e modalidades; promover integração e verticalização da educação básica à superior."
+    },
+    {
+     "frente": "Pesquisa nos IFs, segundo a lei: básica ou aplicada?",
+     "verso": "Aplicada, com produção cultural, empreendedorismo, cooperativismo e desenvolvimento científico e tecnológico."
+    },
+    {
+     "frente": "Art. 7º trata de quê? Cite dois objetivos.",
+     "verso": "Objetivos. Ex.: ministrar técnico de nível médio prioritariamente integrado; realizar pesquisas aplicadas estendendo benefícios à comunidade."
+    },
+    {
+     "frente": "Percentual mínimo de vagas para o técnico de nível médio?",
+     "verso": "50% das vagas em cada exercício, prioritariamente em cursos integrados (art. 8º)."
+    },
+    {
+     "frente": "Percentual mínimo de vagas para licenciatura/formação de professores?",
+     "verso": "20% das vagas, sobretudo em ciências e matemática, e para a educação profissional (art. 8º)."
+    },
+    {
+     "frente": "Os 50% e 20% do art. 8º são tetos ou mínimos?",
+     "verso": "Mínimos garantidos; o restante vai aos demais cursos, sem percentual fixo no artigo."
+    },
+    {
+     "frente": "Órgãos superiores dos Institutos Federais?",
+     "verso": "Conselho Superior (consultivo e deliberativo) e Colégio de Dirigentes (consultivo)."
+    },
+    {
+     "frente": "Composição da Reitoria?",
+     "verso": "Órgão executivo composto por 1 Reitor e 5 Pró-Reitores."
+    },
+    {
+     "frente": "Que cursos superiores os IFs podem ministrar?",
+     "verso": "Tecnologia, bacharelado e engenharia, licenciatura e formação pedagógica, além de pós-graduação lato sensu e stricto sensu."
+    },
+    {
+     "frente": "O que é verticalização nos IFs?",
+     "verso": "Ofertar da educação básica/técnica à superior e à pós-graduação na mesma instituição, otimizando infraestrutura, pessoal e gestão."
+    }
+   ],
+   "id": "s1-lei-11892",
+   "padrao": {
+    "bloco": "Bloco comum — Legislação",
+    "referencia": "Legislação é o único bloco presente nos 15 editais EBTT 2025–2026 levantados, e a Lei 11.892/2008 está entre as leis que se repetem nos anexos detalhados, ao lado de Lei 12.772/2012, LDB, Lei 8.112/1990 e CF/88. O recorte cobrado é o texto da lei: finalidades (art. 6º), objetivos (art. 7º), percentuais de vagas (art. 8º), natureza, autonomia e estrutura."
+   },
+   "semana": 1,
+   "titulo": "Lei 11.892/2008 (Rede Federal/IFs)",
+   "videos": [
+    {
+     "titulo": "Legislação específica de IF — Lei 11.892/08 (esquenta edital IFPI)",
+     "canal": "Prof. Soares",
+     "url": "https://www.youtube.com/live/JMoxRrVJKAs"
+    },
+    {
+     "titulo": "Questões comentadas — Lei 11.892/2008 (parte 2)",
+     "canal": "",
+     "url": "https://www.youtube.com/watch?v=9vE6DYXKK-E"
+    }
+   ]
+  },
+  {
+   "disciplina": "Biologia",
+   "ficha": {
+    "banca": [
+     "Ligações que formam as macromoléculas: polissacarídeos, proteínas e ácidos nucleicos unidos por ligações covalentes, como em FUNDATEC 2024 — IFSC · Q21 · gabarito definitivo.",
+     "Assertivas para julgar sobre ácidos nucleicos e síntese proteica: pentose nos nucleotídeos, transcrição no núcleo e tradução no citoplasma, íntrons × éxons, como em FUNDATEC 2024 — IFSC · Q24 · gabarito definitivo.",
+     "Estrutura de proteínas e desnaturação, com a afirmação falsa de que desnaturar é sempre alteração definitiva, como em FUNDATEC 2023 — IFFarroupilha (Bioquímica/Microbiologia) · Q31 · gabarito preliminar oficial + confirmação em segunda fonte (QConcursos); definitivo próprio não localizado.",
+     "Água e moléculas anfipáticas: ligações de hidrogênio com solutos polares e formação de micelas e bicamadas.",
+     "Enzimas: sítio ativo, especificidade, energia de ativação, efeito de temperatura e pH, saturação pelo substrato.",
+     "Inibição competitiva × não competitiva e regulação alostérica, com leitura de gráfico de velocidade × concentração de substrato."
+    ],
+    "conceitos": [
+     {
+      "texto": "Carboidratos, proteínas, lipídios e ácidos nucleicos são as grandes classes de biomoléculas. Polissacarídeos ligam monossacarídeos por ligações glicosídicas, proteínas ligam aminoácidos por ligações peptídicas e ácidos nucleicos ligam nucleotídeos por ligações fosfodiéster, todas covalentes e formadas com perda de água. Lipídios, em geral, não são polímeros de monômeros repetidos: triglicerídios unem glicerol a ácidos graxos por ligações éster. Amido e glicogênio são reservas de glicose; celulose é estrutural e não é digerida por enzimas humanas.",
+      "titulo": "Biomoléculas e suas ligações"
+     },
+     {
+      "texto": "A água é polar e forma ligações de hidrogênio entre si e com solutos polares, o que explica sua alta capacidade de dissolver substâncias polares e iônicas. Substâncias apolares se agrupam em meio aquoso pelo efeito hidrofóbico, sem formar ligações com a água. Moléculas anfipáticas, com parte hidrofílica e parte hidrofóbica, como fosfolipídios e detergentes, formam micelas e bicamadas em água. É essa organização espontânea que sustenta a membrana plasmática e a compartimentalização celular.",
+      "titulo": "Água, polaridade e moléculas anfipáticas"
+     },
+     {
+      "texto": "A estrutura primária é a sequência de aminoácidos; a secundária reúne hélices alfa e folhas beta, estabilizadas por ligações de hidrogênio; a terciária é o dobramento tridimensional, mantido por interações hidrofóbicas, ligações de hidrogênio, interações iônicas e pontes dissulfeto entre cisteínas; a quaternária é a associação de subunidades. Proteínas globulares são em geral solúveis e funcionais como enzimas; fibrosas, como o colágeno, têm papel estrutural. Desnaturação é a perda da estrutura tridimensional por calor, pH extremo ou agentes químicos, com perda de função, sem quebra das ligações peptídicas; nem sempre é irreversível, pois algumas proteínas renaturam ao voltar às condições originais.",
+      "titulo": "Proteínas: níveis de estrutura e desnaturação"
+     },
+     {
+      "texto": "Nucleotídeos têm base nitrogenada, pentose e fosfato: no DNA a pentose é a desoxirribose e as bases são A, T, C e G; no RNA, ribose e A, U, C e G. No DNA dupla-fita, A pareia com T e C com G por ligações de hidrogênio. Transcrição produz RNA a partir do DNA, no núcleo em eucariontes; tradução sintetiza proteína nos ribossomos, no citoplasma. Éxons são os segmentos que permanecem no RNA mensageiro maduro; íntrons são removidos no processamento (splicing).",
+      "titulo": "Ácidos nucleicos em uma frase cada"
+     },
+     {
+      "texto": "Enzimas são catalisadores, em sua maioria proteínas, que aceleram reações ao reduzir a energia de ativação, sem alterar o equilíbrio nem o balanço energético global da reação. O substrato se liga ao sítio ativo, região tridimensional complementar, no modelo do encaixe induzido: a ligação ajusta a conformação da enzima e favorece a formação do produto. A enzima sai da reação inalterada e pode atuar muitas vezes. Cofatores inorgânicos e coenzimas orgânicas, muitas derivadas de vitaminas, participam da catálise em várias enzimas.",
+      "titulo": "Como as enzimas funcionam"
+     },
+     {
+      "texto": "Com enzima em quantidade fixa, a velocidade cresce com a concentração de substrato até saturar os sítios ativos, quando tende a um máximo (Vmax) e adicionar substrato quase não acelera mais. Cada enzima tem temperatura e pH ótimos: afastar-se deles reduz a atividade por alterar interações e, em extremos, desnaturar a proteína. Em humanos, muitas enzimas têm ótimo perto de 37 °C, mas há enzimas de microrganismos adaptadas a frio ou a calor intenso, o que a banca usa para derrubar generalizações. Concentração de enzima maior, com substrato em excesso, eleva a velocidade proporcionalmente.",
+      "titulo": "Velocidade, saturação, temperatura e pH"
+     },
+     {
+      "texto": "Na inibição competitiva, o inibidor, semelhante ao substrato, disputa o sítio ativo; aumentar o substrato pode superá-la, e o Vmax pode ser alcançado. Na não competitiva, o inibidor se liga a outro sítio e reduz a atividade mesmo com substrato em excesso, diminuindo o Vmax aparente. Enzimas alostéricas têm sítios reguladores onde ativadores ou inibidores modulam a atividade, mecanismo central da regulação de vias metabólicas por retroalimentação (feedback), em que o produto final inibe uma enzima inicial da via. Inibição irreversível, como a de certos venenos sobre enzimas essenciais, não se desfaz com mais substrato.",
+      "titulo": "Inibição e regulação"
+     },
+     {
+      "texto": "O ATP funciona como moeda energética porque sua hidrólise a ADP e fosfato inorgânico libera energia aproveitável para acoplar reações endergônicas, como transporte ativo, síntese de macromoléculas e contração muscular. A célula regenera ATP a partir de ADP usando energia da respiração celular, da fermentação ou, nas fotossintetizantes, da luz. Enzimas não criam energia: apenas reduzem a barreira de ativação de reações que já são energeticamente possíveis. Por isso, dizer que a enzima 'fornece energia' à reação é afirmação falsa clássica.",
+      "titulo": "ATP e acoplamento energético"
+     }
+    ],
+    "pegadinhas": [
+     "Falso: enzimas fornecem energia e mudam o equilíbrio da reação — o certo é que elas reduzem a energia de ativação e aceleram a chegada ao mesmo equilíbrio.",
+     "Falso: desnaturação quebra as ligações peptídicas e é sempre definitiva — o certo é que ela desfaz a estrutura tridimensional mantendo a sequência, e pode ser reversível em algumas proteínas.",
+     "Falso: na inibição competitiva, aumentar o substrato não muda nada — o certo é que o excesso de substrato compete com o inibidor e pode restaurar a velocidade, ao contrário da não competitiva.",
+     "Falso: lipídios são polímeros de ácidos graxos como proteínas são de aminoácidos — o certo é que lipídios em geral não formam polímeros de monômeros repetidos.",
+     "Falso: transcrição e tradução ocorrem as duas no núcleo — o certo é que, em eucariontes, a transcrição é nuclear e a tradução ocorre nos ribossomos do citoplasma.",
+     "Falso: toda enzima humana e microbiana tem ótimo a 37 °C — o certo é que o ótimo varia com o organismo e a enzima, incluindo microrganismos de ambientes frios ou muito quentes."
+    ],
+    "resumo": "As biomoléculas se montam por ligações covalentes com perda de água: glicosídicas nos polissacarídeos, peptídicas nas proteínas e fosfodiéster nos ácidos nucleicos, enquanto lipídios fogem ao padrão de polímero. A água polar, com suas ligações de hidrogênio, dissolve o polar, exclui o apolar e faz moléculas anfipáticas formarem micelas e bicamadas. Proteínas têm estrutura primária, secundária, terciária e quaternária, e a desnaturação desfaz o dobramento sem quebrar a sequência, nem sempre de modo irreversível. DNA e RNA se distinguem pela pentose e por timina × uracila, e o fluxo transcrição no núcleo e tradução no ribossomo organiza a síntese proteica. Enzimas aceleram reações reduzindo a energia de ativação, com sítio ativo específico e encaixe induzido, sem alterar o equilíbrio. A velocidade satura com o substrato e responde a temperatura, pH e concentração de enzima. Inibidor competitivo disputa o sítio ativo e é superável por substrato; o não competitivo reduz o Vmax; a regulação alostérica e o feedback ajustam as vias. O ATP acopla reações ao ser hidrolisado e regenerado, sem que enzima alguma crie energia."
+   },
+   "flashcards": [
+    {
+     "frente": "Ligações em polissacarídeos, proteínas e ácidos nucleicos?",
+     "verso": "Glicosídica, peptídica e fosfodiéster, respectivamente; todas covalentes, com perda de água."
+    },
+    {
+     "frente": "Amido, glicogênio e celulose: papéis?",
+     "verso": "Amido: reserva vegetal. Glicogênio: reserva animal. Celulose: estrutural, não digerida por enzimas humanas."
+    },
+    {
+     "frente": "Por que fosfolipídios formam bicamada em água?",
+     "verso": "São anfipáticos: cabeças hidrofílicas voltadas à água e caudas hidrofóbicas agrupadas no interior."
+    },
+    {
+     "frente": "Níveis de estrutura das proteínas?",
+     "verso": "Primária: sequência. Secundária: hélices alfa e folhas beta. Terciária: dobramento 3D. Quaternária: associação de subunidades."
+    },
+    {
+     "frente": "O que a desnaturação quebra e o que ela mantém?",
+     "verso": "Desfaz a estrutura tridimensional e a função, mantendo as ligações peptídicas e a sequência; pode ser reversível."
+    },
+    {
+     "frente": "DNA × RNA: pentose e base exclusiva?",
+     "verso": "DNA: desoxirribose e timina. RNA: ribose e uracila."
+    },
+    {
+     "frente": "Onde ocorrem transcrição e tradução em eucariontes?",
+     "verso": "Transcrição no núcleo; tradução nos ribossomos do citoplasma."
+    },
+    {
+     "frente": "Éxons × íntrons?",
+     "verso": "Éxons permanecem no RNA mensageiro maduro; íntrons são removidos no splicing."
+    },
+    {
+     "frente": "O que a enzima faz com a energia de ativação e com o equilíbrio?",
+     "verso": "Reduz a energia de ativação e acelera a reação, sem alterar o equilíbrio nem fornecer energia."
+    },
+    {
+     "frente": "Modelo do encaixe induzido?",
+     "verso": "A ligação do substrato ao sítio ativo ajusta a conformação da enzima, favorecendo a catálise."
+    },
+    {
+     "frente": "Por que a velocidade satura com substrato em excesso?",
+     "verso": "Todos os sítios ativos ficam ocupados; a velocidade tende ao Vmax e mais substrato quase não acelera."
+    },
+    {
+     "frente": "Inibição competitiva × não competitiva?",
+     "verso": "Competitiva: disputa o sítio ativo e é superável por substrato. Não competitiva: liga-se a outro sítio e reduz o Vmax."
+    },
+    {
+     "frente": "O que é regulação por feedback?",
+     "verso": "O produto final da via inibe alostericamente uma enzima inicial, freando a própria produção."
+    },
+    {
+     "frente": "Papel do ATP na célula?",
+     "verso": "Moeda energética: sua hidrólise a ADP + Pi acopla energia a reações endergônicas, e ele é regenerado pela respiração, fermentação ou luz."
+    }
+   ],
+   "id": "s1-bioquimica-enzimas",
+   "padrao": {
+    "bloco": "Específico de Biologia",
+    "referencia": "Biologia celular e bioquímica (membranas, organelas, biomoléculas, enzimas) e metabolismo energético estão no núcleo presente em praticamente todos os 15 programas de edital EBTT 2025–2026 levantados (13–15 de 15) e nos itens de celular/bioquímica e metabolismo do IFF 52/2026. O recorte é biomoléculas, ligações, estrutura de proteínas e cinética/inibição enzimática."
+   },
+   "semana": 1,
+   "titulo": "Bioquímica e enzimas",
+   "videos": [
+    {
+     "titulo": "Enzimas — aula completa (ensino superior)",
+     "canal": "Juciano Gasparotto · UFCSPA",
+     "url": "https://www.youtube.com/watch?v=B53i1zj_KMQ"
+    },
+    {
+     "titulo": "Enzimas — bioquímica",
+     "canal": "Biologia com Samuel Cunha",
+     "url": "https://www.youtube.com/watch?v=oxrKW1XJ7Kc"
+    }
+   ]
+  }
+ ]
+}

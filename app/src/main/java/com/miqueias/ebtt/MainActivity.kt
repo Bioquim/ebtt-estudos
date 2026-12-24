@@ -1,7 +1,12 @@
 package com.miqueias.ebtt
 
 import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import android.os.Bundle
+import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -39,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -84,6 +91,80 @@ fun carregarBanco(ctx: Context): List<Questao> {
     return resultado
 }
 
+// ---------- Material de estudo (fichas, flashcards, vídeos) ----------
+// Conteúdo ancorado no padrão cobrado pela maioria dos editais EBTT de IF
+// (relatório de editais 2025–2026) e nas questões reais do banco: bloco do
+// tema, subtópicos do programa típico e distinções que a banca explora.
+data class VideoAula(val titulo: String, val canal: String, val url: String)
+data class Conceito(val titulo: String, val texto: String)
+data class CartaTema(val frente: String, val verso: String)
+data class TemaEstudo(
+    val id: String, val semana: Int, val titulo: String, val disciplina: String,
+    val bloco: String, val referencia: String,
+    val banca: List<String>, val conceitos: List<Conceito>,
+    val pegadinhas: List<String>, val resumo: String,
+    val flashcards: List<CartaTema>, val videos: List<VideoAula>
+)
+
+private fun JSONArray?.paraTextos(): List<String> {
+    if (this == null) return emptyList()
+    return (0 until length()).map { optString(it) }.filter { it.isNotBlank() }
+}
+
+fun carregarEstudo(ctx: Context): List<TemaEstudo> {
+    // Parse defensivo: arquivo ausente/malformado vira lista vazia e a UI
+    // mostra estado vazio desenhado; tema malformado é só ignorado.
+    val resultado = mutableListOf<TemaEstudo>()
+    var semana = 1
+    while (semana <= 12) {
+        val txt = try {
+            ctx.assets.open("estudo-semana$semana.json").bufferedReader().readText()
+        } catch (e: Exception) { break }
+        val raiz = try { JSONObject(txt) } catch (e: Exception) { break }
+        val temas = raiz.optJSONArray("temas") ?: JSONArray()
+        for (i in 0 until temas.length()) {
+            try {
+                val o = temas.optJSONObject(i) ?: continue
+                val ficha = o.optJSONObject("ficha") ?: JSONObject()
+                val padrao = o.optJSONObject("padrao") ?: JSONObject()
+                val conceitosArr = ficha.optJSONArray("conceitos") ?: JSONArray()
+                val conceitos = (0 until conceitosArr.length()).mapNotNull { j ->
+                    val c = conceitosArr.optJSONObject(j) ?: return@mapNotNull null
+                    val t = c.optString("titulo"); val x = c.optString("texto")
+                    if (t.isBlank() && x.isBlank()) null else Conceito(t, x)
+                }
+                val cartasArr = o.optJSONArray("flashcards") ?: JSONArray()
+                val cartas = (0 until cartasArr.length()).mapNotNull { j ->
+                    val c = cartasArr.optJSONObject(j) ?: return@mapNotNull null
+                    val f = c.optString("frente"); val v = c.optString("verso")
+                    if (f.isBlank() || v.isBlank()) null else CartaTema(f, v)
+                }
+                val videosArr = o.optJSONArray("videos") ?: JSONArray()
+                val videos = (0 until videosArr.length()).mapNotNull { j ->
+                    val v = videosArr.optJSONObject(j) ?: return@mapNotNull null
+                    val url = v.optString("url")
+                    if (!url.startsWith("https://")) null
+                    else VideoAula(v.optString("titulo", "Videoaula"),
+                        v.optString("canal"), url)
+                }
+                val titulo = o.optString("titulo")
+                if (titulo.isBlank()) continue
+                resultado.add(TemaEstudo(
+                    o.optString("id", "tema-$semana-$i"),
+                    o.optInt("semana", semana), titulo,
+                    o.optString("disciplina", "Biologia"),
+                    padrao.optString("bloco", o.optString("bloco")),
+                    padrao.optString("referencia", o.optString("referencia")),
+                    ficha.optJSONArray("banca").paraTextos(), conceitos,
+                    ficha.optJSONArray("pegadinhas").paraTextos(),
+                    ficha.optString("resumo"), cartas, videos))
+            } catch (e: Exception) { /* ignora tema malformado */ }
+        }
+        semana++
+    }
+    return resultado
+}
+
 // ---------- Persistência (offline) ----------
 class Prefs(ctx: Context) {
     private val p = ctx.getSharedPreferences("ebtt", Context.MODE_PRIVATE)
@@ -120,6 +201,96 @@ class Prefs(ctx: Context) {
         return ult.values.filter { !it.optBoolean("acertou") || it.optBoolean("chute") }
             .map { it.optString("id") }
     }
+    // Repetição espaçada: cardId -> {estagio, vencimento(ISO)}. Parse
+    // defensivo: registro malformado é ignorado, nunca derruba o app.
+    fun estadoCartas(): Map<String, Pair<Int, LocalDate>> {
+        val raiz = try {
+            JSONObject(p.getString("flashcards", "{}") ?: "{}")
+        } catch (e: Exception) { JSONObject() }
+        val mapa = mutableMapOf<String, Pair<Int, LocalDate>>()
+        val chaves = raiz.keys()
+        while (chaves.hasNext()) {
+            val id = chaves.next()
+            try {
+                val o = raiz.optJSONObject(id) ?: continue
+                val venc = LocalDate.parse(o.optString("vencimento"))
+                mapa[id] = o.optInt("estagio", 0).coerceIn(0, 3) to venc
+            } catch (e: Exception) { /* ignora carta malformada */ }
+        }
+        return mapa
+    }
+    fun salvarCarta(id: String, estagio: Int, vencimento: LocalDate) {
+        try {
+            val raiz = try {
+                JSONObject(p.getString("flashcards", "{}") ?: "{}")
+            } catch (e: Exception) { JSONObject() }
+            raiz.put(id, JSONObject().apply {
+                put("estagio", estagio.coerceIn(0, 3))
+                put("vencimento", vencimento.toString())
+            })
+            p.edit().putString("flashcards", raiz.toString()).apply()
+        } catch (e: Exception) { /* falha de escrita não derruba o app */ }
+    }
+}
+
+// ---------- Flashcards: fila do dia (ficha + caderno de erros) ----------
+data class Carta(val id: String, val frente: String, val verso: String,
+                 val origem: String, val semana: Int)
+
+fun montarCartas(estudo: List<TemaEstudo>, banco: List<Questao>, prefs: Prefs): List<Carta> {
+    val cartas = mutableListOf<Carta>()
+    estudo.forEach { tema ->
+        tema.flashcards.forEachIndexed { i, c ->
+            cartas.add(Carta("${tema.id}-fc-$i", c.frente, c.verso, tema.titulo, tema.semana))
+        }
+    }
+    val idsErros = prefs.idsErros().toSet()
+    val letras = listOf("A", "B", "C", "D", "E")
+    banco.filter { it.id in idsErros }.forEach { q ->
+        val frente = buildString {
+            append(q.enunciado)
+            q.alternativas.forEachIndexed { i, alt ->
+                append("\n${letras.getOrElse(i) { "?" }}) $alt")
+            }
+        }
+        val idxResp = letras.indexOf(q.resposta)
+        val textoResp = q.alternativas.getOrNull(idxResp) ?: ""
+        val verso = buildString {
+            append("Resposta: ${q.resposta}")
+            if (textoResp.isNotBlank()) append(") $textoResp")
+            if (q.comentario.isNotBlank()) append("\n\n${q.comentario}")
+        }
+        cartas.add(Carta("erro-${q.id}", frente, verso, "Caderno de erros · ${q.tema}", 0))
+    }
+    return cartas.distinctBy { it.id }
+}
+
+fun filaDoDia(cartas: List<Carta>, prefs: Prefs, hoje: LocalDate = LocalDate.now()): List<Carta> {
+    val estados = prefs.estadoCartas()
+    val semanaAtual = semanaDoCiclo(hoje)
+    val vencidas = cartas.filter { c ->
+        val e = estados[c.id]; e != null && !e.second.isAfter(hoje)
+    }.sortedBy { estados[it.id]?.second }
+    // Cartas novas: temas da semana atual do ciclo + erros ainda sem estado.
+    val novas = cartas.filter { c ->
+        c.id !in estados && (c.semana == semanaAtual || c.semana == 0)
+    }
+    return vencidas + novas
+}
+
+fun responderCarta(prefs: Prefs, carta: Carta, sei: Boolean, hoje: LocalDate = LocalDate.now()) {
+    if (!sei) {
+        // Errou: zera o estágio e volta amanhã (D+1).
+        prefs.salvarCarta(carta.id, 0, hoje.plusDays(1))
+        return
+    }
+    val estagioAtual = prefs.estadoCartas()[carta.id]?.first ?: 0
+    val (novoEstagio, dias) = when (estagioAtual) {
+        0 -> 1 to 1L    // nova -> D+1
+        1 -> 2 to 7L    // -> D+7
+        else -> 3 to 30L // -> D+30 e manutenção
+    }
+    prefs.salvarCarta(carta.id, novoEstagio, hoje.plusDays(dias))
 }
 
 // ---------- Cronograma (ciclo de 12 semanas, sem sábado) ----------
@@ -149,6 +320,19 @@ enum class TipoTarefa { TEORIA, SIMULADO, CORRECAO, REVISAO, ESCRITA, DESCANSO, 
 data class Tarefa(val titulo: String, val detalhe: String, val duracao: String, val tipo: TipoTarefa)
 
 fun tarefasDoDia(data: LocalDate): List<Tarefa> {
+    // Antes do início do ciclo não há plano de estudo: descanso (Natal,
+    // sábado guardado e contagem para a segunda de abertura).
+    if (data.isBefore(INICIO)) {
+        return when {
+            data.dayOfWeek == DayOfWeek.SATURDAY -> listOf(
+                Tarefa("Sábado guardado", "Sem estudo. Feliz sábado!", "dia todo", TipoTarefa.DESCANSO))
+            data.monthValue == 12 && data.dayOfMonth == 25 -> listOf(
+                Tarefa("Natal", "Descanso. Feliz Natal!", "dia todo", TipoTarefa.DESCANSO))
+            else -> listOf(
+                Tarefa("Descanso antes do ciclo", "O ciclo começa segunda, 28 de dezembro",
+                    "dia todo", TipoTarefa.DESCANSO))
+        }
+    }
     val sem = semanaDoCiclo(data)
     return when (data.dayOfWeek) {
         DayOfWeek.SATURDAY -> listOf(
@@ -308,13 +492,25 @@ class MainActivity : ComponentActivity() {
 fun App(tema: String, mudarTema: (String) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val banco = remember { carregarBanco(ctx) }
+    val estudo = remember { carregarEstudo(ctx) }
     val prefs = remember { Prefs(ctx) }
     var aba by remember { mutableStateOf(0) }
     var sessao by remember { mutableStateOf<List<Questao>?>(null) }
     var tituloSessao by remember { mutableStateOf("") }
+    var temaAberto by remember { mutableStateOf<String?>(null) }
+    var mostrarFila by remember { mutableStateOf(false) }
     fun iniciar(qs: List<Questao>, t: String) {
         if (qs.isEmpty()) return
         sessao = qs; tituloSessao = t
+    }
+    fun abrirTemaPorTitulo(titulo: String) {
+        temaAberto = estudo.firstOrNull { it.titulo == titulo }?.id
+        mostrarFila = false; aba = 1
+    }
+    fun abrirFila() { mostrarFila = true; aba = 1 }
+    // Recalcula ao trocar de aba/sessão para refletir respostas e erros novos.
+    val cartasHoje = remember(aba, sessao) {
+        filaDoDia(montarCartas(estudo, banco, prefs), prefs).size
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -357,9 +553,10 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
                             tonalElevation = 0.dp) {
                             val abas = listOf(
                                 Triple("Hoje", Icons.Filled.Today, 0),
-                                Triple("Simulado", Icons.Filled.Quiz, 1),
-                                Triple("Histórico", Icons.Filled.BarChart, 2),
-                                Triple("Erros", Icons.Filled.MenuBook, 3))
+                                Triple("Estudar", Icons.Filled.School, 1),
+                                Triple("Simulado", Icons.Filled.Quiz, 2),
+                                Triple("Histórico", Icons.Filled.BarChart, 3),
+                                Triple("Erros", Icons.Filled.MenuBook, 4))
                             abas.forEach { (rotulo, icone, i) ->
                                 NavigationBarItem(
                                     selected = aba == i, onClick = { aba = i },
@@ -384,11 +581,17 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
                     } else if (s != null) {
                         Quiz(s, tituloSessao, prefs, margem) { sessao = null }
                     } else when (aba) {
-                        0 -> TelaHoje(prefs, margem,
-                            comecarDiario = { iniciar(selecionar(banco, prefs, true), "Simulado diário") })
-                        1 -> TelaSimulado(banco, prefs, margem, ::iniciar)
-                        2 -> TelaHistorico(prefs, margem) { aba = 1 }
-                        else -> TelaErros(banco, prefs, margem, ::iniciar) { aba = 1 }
+                        0 -> TelaHoje(prefs, margem, cartasHoje,
+                            comecarDiario = { iniciar(selecionar(banco, prefs, true), "Simulado diário") },
+                            abrirTema = ::abrirTemaPorTitulo, abrirFila = ::abrirFila,
+                            irEstudar = { temaAberto = null; mostrarFila = false; aba = 1 })
+                        1 -> TelaEstudar(estudo, banco, prefs, margem, temaAberto, mostrarFila,
+                            abrirTema = { id -> temaAberto = id; mostrarFila = false },
+                            voltarLista = { temaAberto = null; mostrarFila = false },
+                            abrirFila = ::abrirFila)
+                        2 -> TelaSimulado(banco, prefs, margem, ::iniciar)
+                        3 -> TelaHistorico(prefs, margem) { aba = 2 }
+                        else -> TelaErros(banco, prefs, margem, ::iniciar) { aba = 2 }
                     }
                 }
             }
@@ -493,9 +696,11 @@ private fun iconeTarefa(t: TipoTarefa): ImageVector = when (t) {
 }
 
 @Composable
-fun TelaHoje(prefs: Prefs, margem: Dp, comecarDiario: () -> Unit) {
+fun TelaHoje(prefs: Prefs, margem: Dp, cartasHoje: Int, comecarDiario: () -> Unit,
+             abrirTema: (String) -> Unit, abrirFila: () -> Unit, irEstudar: () -> Unit) {
     val hoje = LocalDate.now()
     val tarefas = tarefasDoDia(hoje)
+    val preCiclo = hoje.isBefore(INICIO)
     var refresh by remember { mutableStateOf(0) }
     val feitas = remember(refresh) {
         tarefas.count { prefs.getBool("check-$hoje-${it.titulo}") }
@@ -508,17 +713,57 @@ fun TelaHoje(prefs: Prefs, margem: Dp, comecarDiario: () -> Unit) {
             Text(fmtDia.format(hoje).replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(Espaco.xs))
-            Text("Semana ${semanaDoCiclo(hoje)} de 12 do ciclo · foco na objetiva",
+            Text(if (preCiclo) "Descanso antes do ciclo · foco na objetiva"
+                 else "Semana ${semanaDoCiclo(hoje)} de 12 do ciclo · foco na objetiva",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(Espaco.lg))
-            // Cartão principal: simulado do dia em 1 toque
-            Card(shape = MaterialTheme.shapes.extraLarge,
+            if (preCiclo) {
+                val faltam = ChronoUnit.DAYS.between(hoje, INICIO)
+                Card(shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+                    Column(
+                        Modifier.clip(MaterialTheme.shapes.extraLarge)
+                            .background(Brush.linearGradient(
+                                listOf(Color(0xFF14532D), Color(0xFF0F4C5C))))
+                            .padding(Espaco.xl)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconeCirculo(Icons.Filled.Weekend,
+                                Color.White.copy(alpha = 0.16f), Color.White)
+                            Spacer(Modifier.width(Espaco.lg))
+                            Column(Modifier.weight(1f)) {
+                                Text("Ciclo começa segunda, 28 de dezembro", color = Color.White,
+                                    style = MaterialTheme.typography.titleLarge)
+                                Text(when {
+                                    faltam <= 1L -> "É amanhã. Hoje é descanso."
+                                    else -> "Faltam $faltam dias. Natal e sábado são descanso."
+                                }, color = Color.White.copy(alpha = 0.82f),
+                                    style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        Spacer(Modifier.height(Espaco.lg))
+                        Button(onClick = irEstudar,
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White,
+                                contentColor = Color(0xFF14532D))) {
+                            Icon(Icons.Filled.School, null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(Espaco.sm))
+                            Text("Conhecer a Semana 1", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Espaco.sm))
+            }
+            // Cartão principal: simulado do dia em 1 toque (só com o ciclo aberto)
+            if (!preCiclo) Card(shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                 Column(
-                    Modifier.background(Brush.linearGradient(
-                        listOf(Color(0xFF14532D), Color(0xFF0F4C5C))))
+                    Modifier.clip(MaterialTheme.shapes.extraLarge)
+                        .background(Brush.linearGradient(
+                            listOf(Color(0xFF14532D), Color(0xFF0F4C5C))))
                         .padding(Espaco.xl)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconeCirculo(Icons.Filled.Quiz, Color.White.copy(alpha = 0.16f), Color.White)
@@ -551,19 +796,30 @@ fun TelaHoje(prefs: Prefs, margem: Dp, comecarDiario: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(Espaco.sm))
-            LinearProgressIndicator(
-                progress = { if (tarefas.isEmpty()) 0f else feitas.toFloat() / tarefas.size },
-                modifier = Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape),
-                color = VerdeVivo, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                strokeCap = StrokeCap.Round)
+            if (feitas == 0) {
+                // Progresso zero: só a trilha, sem ponto/resíduo no fim.
+                Box(Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh))
+            } else {
+                LinearProgressIndicator(
+                    progress = { feitas.toFloat() / tarefas.size },
+                    modifier = Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape),
+                    color = VerdeVivo, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    strokeCap = StrokeCap.Round)
+            }
             Spacer(Modifier.height(Espaco.sm))
         }
         items(tarefas) { tarefa ->
             val chave = "check-$hoje-${tarefa.titulo}"
             var feito by remember(refresh, chave) { mutableStateOf(prefs.getBool(chave)) }
-            Cartao(Modifier.fillMaxWidth(), onClick = {
-                feito = !feito; prefs.setBool(chave, feito); refresh++
-            }) {
+            // Corpo do cartão abre a ação; círculo só marca feito (toques separados).
+            val acaoCorpo: () -> Unit = when (tarefa.tipo) {
+                TipoTarefa.TEORIA -> ({ abrirTema(tarefa.titulo) })
+                TipoTarefa.REVISAO -> abrirFila
+                TipoTarefa.SIMULADO -> comecarDiario
+                else -> ({ feito = !feito; prefs.setBool(chave, feito); refresh++ })
+            }
+            Cartao(Modifier.fillMaxWidth(), onClick = acaoCorpo) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconeCirculo(iconeTarefa(tarefa.tipo),
                         if (feito) MaterialTheme.colorScheme.primaryContainer
@@ -577,16 +833,26 @@ fun TelaHoje(prefs: Prefs, margem: Dp, comecarDiario: () -> Unit) {
                             textDecoration = if (feito) TextDecoration.LineThrough else null,
                             color = if (feito) MaterialTheme.colorScheme.onSurfaceVariant
                                     else MaterialTheme.colorScheme.onSurface)
-                        Text("${tarefa.detalhe} · ${tarefa.duracao}",
+                        Text(when (tarefa.tipo) {
+                                TipoTarefa.TEORIA -> "Toque para abrir a ficha · ${tarefa.duracao}"
+                                TipoTarefa.REVISAO ->
+                                    "$cartasHoje ${if (cartasHoje == 1) "carta" else "cartas"} para hoje · D+1, D+7 e D+30"
+                                else -> "${tarefa.detalhe} · ${tarefa.duracao}"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(Espaco.sm))
-                    Icon(if (feito) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                        if (feito) "Feito" else "Pendente",
-                        tint = if (feito) VerdeVivo else MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(28.dp))
+                    IconButton(onClick = {
+                        feito = !feito; prefs.setBool(chave, feito); refresh++
+                    }, modifier = Modifier.size(Espaco.toqueMin)) {
+                        Icon(if (feito) Icons.Filled.CheckCircle
+                             else Icons.Filled.RadioButtonUnchecked,
+                            if (feito) "Desmarcar" else "Marcar como feito",
+                            tint = if (feito) VerdeVivo else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(28.dp))
+                    }
                 }
             }
         }
@@ -596,7 +862,7 @@ fun TelaHoje(prefs: Prefs, margem: Dp, comecarDiario: () -> Unit) {
         }
         items((1..6).toList()) { d ->
             val dia = hoje.plusDays(d.toLong())
-            val sabado = dia.dayOfWeek == DayOfWeek.SATURDAY
+            val sabado = dia.dayOfWeek == DayOfWeek.SATURDAY || dia.isBefore(INICIO)
             Row(Modifier.fillMaxWidth().heightIn(min = Espaco.toqueMin).padding(vertical = Espaco.xs),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(80.dp)) {
@@ -620,6 +886,540 @@ fun TelaHoje(prefs: Prefs, margem: Dp, comecarDiario: () -> Unit) {
             }
         }
         item { Spacer(Modifier.height(Espaco.lg)) }
+    }
+}
+
+// ---------- Aba Estudar (ficha nativa + flashcards + vídeos + PDF) ----------
+@Composable
+fun TelaEstudar(estudo: List<TemaEstudo>, banco: List<Questao>, prefs: Prefs, margem: Dp,
+                temaAberto: String?, mostrarFila: Boolean,
+                abrirTema: (String) -> Unit, voltarLista: () -> Unit, abrirFila: () -> Unit) {
+    if (mostrarFila) {
+        TelaFlashcards(estudo, banco, prefs, margem, voltarLista)
+        return
+    }
+    val tema = estudo.firstOrNull { it.id == temaAberto }
+    if (tema != null) {
+        TelaFicha(tema, prefs, margem, voltarLista, abrirFila)
+        return
+    }
+    // Sem remember: reflete cartas respondidas ao voltar da fila.
+    val cartasHoje = filaDoDia(montarCartas(estudo, banco, prefs), prefs).size
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.lg),
+        verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
+        item {
+            Text("Estudar", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(Espaco.xs))
+            Text("Fichas no padrão cobrado pela maioria dos editais EBTT de IF, " +
+                "com flashcards e videoaulas por tema.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(Espaco.lg))
+            Cartao(Modifier.fillMaxWidth(), onClick = abrirFila) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconeCirculo(Icons.Filled.Style, MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.onPrimaryContainer)
+                    Spacer(Modifier.width(Espaco.lg))
+                    Column(Modifier.weight(1f)) {
+                        Text("Flashcards de hoje", style = MaterialTheme.typography.titleMedium)
+                        Text(if (cartasHoje == 0) "Nenhuma carta vencendo hoje."
+                             else "$cartasHoje ${if (cartasHoje == 1) "carta" else "cartas"} na fila · D+1, D+7 e D+30",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Filled.ArrowForward, "Abrir fila de flashcards",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(Espaco.sm))
+        }
+        if (estudo.isEmpty()) {
+            item {
+                Cartao(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconeCirculo(Icons.Filled.MenuBook,
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.onSurfaceVariant, 64)
+                        Spacer(Modifier.width(Espaco.lg))
+                        Column(Modifier.weight(1f)) {
+                            Text("Material não carregado",
+                                style = MaterialTheme.typography.titleMedium)
+                            Text("Não consegui ler as fichas de estudo. Os flashcards " +
+                                "do caderno de erros continuam na fila acima.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        } else {
+            item { TituloSecao("Semana 1 · fichas disponíveis") }
+            items(estudo) { t ->
+                Cartao(Modifier.fillMaxWidth(), onClick = { abrirTema(t.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconeCirculo(Icons.Filled.MenuBook, MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(Espaco.lg))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.titulo, style = MaterialTheme.typography.titleSmall,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("${t.disciplina} · ${t.flashcards.size} flashcards · " +
+                                "${t.videos.size} videoaulas",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Filled.ArrowForward, "Abrir ficha",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(Espaco.sm))
+            TituloSecao("Próximas semanas")
+            Text("Fichas entram em lotes semanais, no mesmo padrão. Sem ficha falsa.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items((2..12).toList()) { sem ->
+            Row(Modifier.fillMaxWidth().heightIn(min = Espaco.toqueMin)
+                .padding(vertical = Espaco.xs), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(80.dp)) {
+                    Text("Semana $sem", style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(CICLO[sem - 1].joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(Espaco.sm))
+                Box(Modifier.clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = Espaco.md, vertical = Espaco.sm)) {
+                    Text("em breve", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(Espaco.lg)) }
+    }
+}
+
+@Composable
+fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
+              voltar: () -> Unit, abrirFila: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var mensagem by remember { mutableStateOf<String?>(null) }
+    val hoje = LocalDate.now()
+    val teoriaDeHoje = !hoje.isBefore(INICIO) &&
+        tarefasDoDia(hoje).any { it.tipo == TipoTarefa.TEORIA && it.titulo == tema.titulo }
+    var teoriaFeita by remember {
+        mutableStateOf(prefs.getBool("check-$hoje-${tema.titulo}"))
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.lg),
+        verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = voltar, modifier = Modifier.size(Espaco.toqueMin)) {
+                    Icon(Icons.Filled.ArrowBack, "Voltar para a lista de temas")
+                }
+                Text("Ficha do tema", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(Espaco.sm))
+            Box(Modifier.clip(CircleShape)
+                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                .padding(horizontal = Espaco.md, vertical = Espaco.sm)) {
+                Text("Semana ${tema.semana} · ${tema.disciplina}" +
+                    if (tema.bloco.isNotBlank()) " · ${tema.bloco}" else "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            Spacer(Modifier.height(Espaco.md))
+            Text(tema.titulo, style = MaterialTheme.typography.headlineSmall)
+            if (tema.referencia.isNotBlank()) {
+                Spacer(Modifier.height(Espaco.sm))
+                Text(tema.referencia, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (tema.banca.isNotEmpty()) {
+            item { TituloSecao("O que a banca cobra") }
+            items(tema.banca) { item ->
+                Row(Modifier.fillMaxWidth().padding(vertical = Espaco.xs)) {
+                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(20.dp), tint = VerdeVivo)
+                    Spacer(Modifier.width(Espaco.md))
+                    Text(item, style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        if (tema.conceitos.isNotEmpty()) {
+            item { TituloSecao("Conceitos-chave") }
+            items(tema.conceitos) { c ->
+                Cartao(Modifier.fillMaxWidth()) {
+                    if (c.titulo.isNotBlank())
+                        Text(c.titulo, style = MaterialTheme.typography.titleSmall)
+                    if (c.texto.isNotBlank()) {
+                        Spacer(Modifier.height(Espaco.sm))
+                        Text(c.texto, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
+        if (tema.pegadinhas.isNotEmpty()) {
+            item { TituloSecao("Pegadinhas de prova") }
+            item {
+                Card(shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+                    Column(Modifier.padding(Espaco.lg),
+                        verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
+                        tema.pegadinhas.forEach { p ->
+                            Row {
+                                Icon(Icons.Filled.Warning, null, Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                                Spacer(Modifier.width(Espaco.md))
+                                Text(p, style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (tema.resumo.isNotBlank()) {
+            item { TituloSecao("Resumo de 1 página") }
+            item {
+                Cartao(Modifier.fillMaxWidth()) {
+                    Text(tema.resumo, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        item { TituloSecao("Flashcards do tema") }
+        item {
+            Cartao(Modifier.fillMaxWidth(), onClick = abrirFila) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconeCirculo(Icons.Filled.Style, MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.onPrimaryContainer)
+                    Spacer(Modifier.width(Espaco.lg))
+                    Column(Modifier.weight(1f)) {
+                        Text("${tema.flashcards.size} cartas deste tema",
+                            style = MaterialTheme.typography.titleSmall)
+                        Text("Na fila do dia, com repetição D+1, D+7 e D+30.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Filled.ArrowForward, "Abrir flashcards",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (tema.videos.isNotEmpty()) {
+            item { TituloSecao("Videoaulas curadas") }
+            items(tema.videos) { v ->
+                Cartao(Modifier.fillMaxWidth(), onClick = {
+                    mensagem = abrirVideo(ctx, v)
+                }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconeCirculo(Icons.Filled.PlayArrow,
+                            MaterialTheme.colorScheme.errorContainer,
+                            MaterialTheme.colorScheme.onErrorContainer)
+                        Spacer(Modifier.width(Espaco.lg))
+                        Column(Modifier.weight(1f)) {
+                            Text(v.titulo, style = MaterialTheme.typography.titleSmall,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(if (v.canal.isNotBlank()) "${v.canal} · YouTube" else "YouTube",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Filled.OpenInNew, "Abrir videoaula",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(Espaco.sm))
+            OutlinedButton(onClick = { mensagem = compartilharPdfFicha(ctx, tema) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = CircleShape) {
+                Icon(Icons.Filled.PictureAsPdf, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(Espaco.sm))
+                Text("Ficha em PDF · gerar e compartilhar",
+                    style = MaterialTheme.typography.titleSmall)
+            }
+            mensagem?.let { msg ->
+                Spacer(Modifier.height(Espaco.md))
+                Text(msg, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (teoriaDeHoje) {
+                Spacer(Modifier.height(Espaco.md))
+                BotaoPrimario(
+                    if (teoriaFeita) "Teoria de hoje concluída" else "Concluir teoria de hoje",
+                    if (teoriaFeita) Icons.Filled.CheckCircle else Icons.Filled.Check,
+                    {
+                        teoriaFeita = true
+                        prefs.setBool("check-$hoje-${tema.titulo}", true)
+                    }, Modifier.fillMaxWidth(), enabled = !teoriaFeita)
+            }
+            Spacer(Modifier.height(Espaco.lg))
+        }
+    }
+}
+
+private fun abrirVideo(ctx: Context, video: VideoAula): String? {
+    return try {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(video.url)))
+        null
+    } catch (e: Exception) {
+        "Não consegui abrir o vídeo. Confira a conexão e tente de novo."
+    }
+}
+
+@Composable
+fun TelaFlashcards(estudo: List<TemaEstudo>, banco: List<Questao>, prefs: Prefs,
+                   margem: Dp, voltar: () -> Unit) {
+    var fila by remember { mutableStateOf(filaDoDia(montarCartas(estudo, banco, prefs), prefs)) }
+    var idx by remember { mutableStateOf(0) }
+    var virada by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(horizontal = margem, vertical = Espaco.lg)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = voltar, modifier = Modifier.size(Espaco.toqueMin)) {
+                Icon(Icons.Filled.ArrowBack, "Voltar")
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Flashcards de hoje", style = MaterialTheme.typography.titleLarge)
+                Text(if (fila.isEmpty()) "Fila vazia"
+                     else "Carta ${minOf(idx + 1, fila.size)} de ${fila.size} · D+1, D+7 e D+30",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(Espaco.lg))
+        if (fila.isEmpty() || idx >= fila.size) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                IconeCirculo(Icons.Filled.CheckCircle, MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.onPrimaryContainer, 64)
+                Spacer(Modifier.height(Espaco.xl))
+                Text(if (fila.isEmpty()) "Nenhuma carta vencendo hoje"
+                     else "Fila de hoje concluída",
+                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(Espaco.sm))
+                Text("Cartas novas entram com o tema da semana; erros e chutes " +
+                    "do simulado viram carta automaticamente.",
+                    style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(Espaco.xl))
+                BotaoPrimario("Voltar", Icons.Filled.ArrowBack, voltar, Modifier.fillMaxWidth())
+            }
+        } else {
+        val carta = fila[idx]
+        BarraPercentual(idx.toFloat() / fila.size)
+        Spacer(Modifier.height(Espaco.lg))
+        val forma = MaterialTheme.shapes.extraLarge
+        Box(Modifier.fillMaxWidth().weight(1f).clip(forma)
+            .background(if (virada) MaterialTheme.colorScheme.surfaceContainer
+                        else Color.Transparent)
+            .then(if (virada) Modifier
+                  else Modifier.background(Brush.linearGradient(
+                      listOf(Color(0xFF0F4C5C), Color(0xFF14532D)))))
+            .clickable { virada = !virada }
+            .padding(Espaco.xl)) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                Text("${carta.origem} · ${if (virada) "verso" else "frente"}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (virada) MaterialTheme.colorScheme.onSurfaceVariant
+                            else Color.White.copy(alpha = 0.82f))
+                Spacer(Modifier.height(Espaco.md))
+                Text(if (virada) carta.verso else carta.frente,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (virada) MaterialTheme.colorScheme.onSurface else Color.White)
+                Spacer(Modifier.height(Espaco.lg))
+                Text(if (virada) "Toque para voltar à frente" else "Toque para revelar a resposta",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (virada) MaterialTheme.colorScheme.onSurfaceVariant
+                            else Color.White.copy(alpha = 0.82f))
+            }
+        }
+        Spacer(Modifier.height(Espaco.lg))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espaco.md)) {
+            OutlinedButton(onClick = {
+                responderCarta(prefs, carta, sei = false); idx++; virada = false
+            }, modifier = Modifier.weight(1f).heightIn(min = 56.dp), shape = CircleShape,
+                enabled = virada) {
+                Icon(Icons.Filled.Close, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(Espaco.sm))
+                Text("Errei · amanhã", style = MaterialTheme.typography.titleSmall)
+            }
+            BotaoPrimario("Sei · avançar", Icons.Filled.Check, {
+                responderCarta(prefs, carta, sei = true); idx++; virada = false
+            }, Modifier.weight(1f), enabled = virada)
+        }
+        if (!virada) {
+            Spacer(Modifier.height(Espaco.sm))
+            Text("Revele a resposta antes de marcar: é a recuperação ativa que fixa.",
+                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(Espaco.lg))
+        }
+    }
+}
+
+// ---------- PDF da ficha (mesmo conteúdo/estrutura, padrão dos editais) ----------
+private fun compartilharPdfFicha(ctx: Context, tema: TemaEstudo): String? {
+    return try {
+        val arquivo = gerarPdfFicha(ctx, tema)
+            ?: return "Não consegui gerar o PDF agora. Tente de novo."
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", arquivo)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Ficha EBTT — ${tema.titulo}")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(Intent.createChooser(intent, "Compartilhar ficha em PDF"))
+        null
+    } catch (e: Exception) {
+        "Não consegui compartilhar o PDF. Tente de novo."
+    }
+}
+
+private fun gerarPdfFicha(ctx: Context, tema: TemaEstudo): File? {
+    // Documento A4 de estudo: cabeçalho com tema/semana/bloco/padrão,
+    // seções na mesma ordem da ficha nativa e rodapé com página.
+    val largura = 595; val altura = 842; val margem = 48f
+    val larguraTexto = largura - 2 * margem
+    val doc = PdfDocument()
+    try {
+        val pTitulo = Paint().apply { textSize = 20f; isFakeBoldText = true; color = 0xFF14532D.toInt() }
+        val pSub = Paint().apply { textSize = 11f; color = 0xFF5F5F5A.toInt() }
+        val pSecao = Paint().apply { textSize = 13f; isFakeBoldText = true; color = 0xFF14532D.toInt() }
+        val pConceito = Paint().apply { textSize = 11.5f; isFakeBoldText = true; color = 0xFF1C1C1A.toInt() }
+        val pCorpo = Paint().apply { textSize = 11f; color = 0xFF1C1C1A.toInt() }
+        val pRodape = Paint().apply { textSize = 9f; color = 0xFF5F5F5A.toInt() }
+
+        data class Linha(val texto: String, val paint: Paint, val alturaLinha: Float,
+                         val espacoAntes: Float = 0f)
+        val linhas = mutableListOf<Linha>()
+        fun quebrar(texto: String, paint: Paint): List<String> {
+            val out = mutableListOf<String>()
+            texto.split("\n").forEach { paragrafo ->
+                var resto = paragrafo.trim()
+                if (resto.isEmpty()) { out.add(""); return@forEach }
+                while (resto.isNotEmpty()) {
+                    val n = paint.breakText(resto, true, larguraTexto, null)
+                    if (n <= 0) break
+                    var corte = n
+                    if (n < resto.length) {
+                        val espaco = resto.lastIndexOf(' ', n)
+                        if (espaco > n / 2) corte = espaco
+                    }
+                    out.add(resto.substring(0, corte).trim())
+                    resto = resto.substring(corte).trim()
+                }
+            }
+            return out
+        }
+        fun add(texto: String, paint: Paint, alturaLinha: Float, espacoAntes: Float = 0f) {
+            quebrar(texto, paint).forEachIndexed { i, l ->
+                linhas.add(Linha(l, paint, alturaLinha, if (i == 0) espacoAntes else 0f))
+            }
+        }
+        fun secao(titulo: String) = add(titulo, pSecao, 17f, 16f)
+
+        add(tema.titulo, pTitulo, 25f)
+        add("Semana ${tema.semana} do ciclo · ${tema.disciplina}" +
+            if (tema.bloco.isNotBlank()) " · ${tema.bloco}" else "", pSub, 15f, 4f)
+        add("Padrão de referência: editais EBTT de Institutos Federais " +
+            "(banca mais frequente: AOCP) e questões reais de IF do banco do app.",
+            pSub, 15f, 2f)
+        if (tema.referencia.isNotBlank()) {
+            secao("Onde cai no padrão dos editais")
+            add(tema.referencia, pCorpo, 15.5f, 4f)
+        }
+        if (tema.banca.isNotEmpty()) {
+            secao("O que a banca cobra")
+            tema.banca.forEach { add("•  $it", pCorpo, 15.5f, 3f) }
+        }
+        if (tema.conceitos.isNotEmpty()) {
+            secao("Conceitos-chave")
+            tema.conceitos.forEach { c ->
+                if (c.titulo.isNotBlank()) add(c.titulo, pConceito, 16f, 10f)
+                if (c.texto.isNotBlank()) add(c.texto, pCorpo, 15.5f, 2f)
+            }
+        }
+        if (tema.pegadinhas.isNotEmpty()) {
+            secao("Pegadinhas de prova")
+            tema.pegadinhas.forEach { add("•  $it", pCorpo, 15.5f, 3f) }
+        }
+        if (tema.resumo.isNotBlank()) {
+            secao("Resumo de 1 página")
+            add(tema.resumo, pCorpo, 15.5f, 4f)
+        }
+        if (tema.videos.isNotEmpty()) {
+            secao("Videoaulas curadas")
+            tema.videos.forEach { v ->
+                add("•  ${v.titulo}" + if (v.canal.isNotBlank()) " — ${v.canal}" else "",
+                    pCorpo, 15.5f, 3f)
+                add(v.url, pSub, 14f, 1f)
+            }
+        }
+        if (tema.flashcards.isNotEmpty()) {
+            secao("Flashcards do tema")
+            tema.flashcards.forEachIndexed { i, c ->
+                add("${i + 1}. ${c.frente}", pConceito, 16f, 8f)
+                add(c.verso, pCorpo, 15.5f, 2f)
+            }
+        }
+
+        var pagina = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(largura, altura, pagina).create())
+        var canvas = page.canvas
+        fun cabecalhoRodape() {
+            canvas.drawText("EBTT Estudos · Semana ${tema.semana} · ${tema.disciplina}" +
+                if (tema.bloco.isNotBlank()) " · ${tema.bloco}" else "",
+                margem, 32f, pRodape)
+            canvas.drawText("Página $pagina · Padrão: editais EBTT de IF (AOCP, banca mais frequente)",
+                margem, altura - 28f, pRodape)
+        }
+        cabecalhoRodape()
+        var y = margem + 16f
+        val limiteY = altura - margem - 8f
+        linhas.forEach { linha ->
+            val precisa = linha.espacoAntes + linha.alturaLinha
+            if (y + precisa > limiteY) {
+                doc.finishPage(page); pagina++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(largura, altura, pagina).create())
+                canvas = page.canvas; cabecalhoRodape(); y = margem + 16f
+            }
+            y += linha.espacoAntes
+            if (linha.texto.isNotBlank())
+                canvas.drawText(linha.texto, margem, y, linha.paint)
+            y += linha.alturaLinha
+        }
+        doc.finishPage(page)
+
+        val pasta = File(ctx.cacheDir, "fichas").apply { mkdirs() }
+        val arquivo = File(pasta, "ficha-${tema.id}.pdf")
+        FileOutputStream(arquivo).use { doc.writeTo(it) }
+        return arquivo
+    } catch (e: Exception) {
+        return null
+    } finally {
+        try { doc.close() } catch (e: Exception) { /* já fechado */ }
     }
 }
 
@@ -845,10 +1645,15 @@ fun TelaHistorico(prefs: Prefs, margem: Dp, irSimulado: () -> Unit) {
 
 @Composable
 fun BarraPercentual(fracao: Float) {
-    LinearProgressIndicator(progress = { fracao.coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape),
-        color = VerdeVivo, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        strokeCap = StrokeCap.Round)
+    if (fracao <= 0f) {
+        Box(Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh))
+    } else {
+        LinearProgressIndicator(progress = { fracao.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape),
+            color = VerdeVivo, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            strokeCap = StrokeCap.Round)
+    }
 }
 
 // ---------- Aba Erros ----------
