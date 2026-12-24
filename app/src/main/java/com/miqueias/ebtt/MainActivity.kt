@@ -14,7 +14,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,10 +29,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -1009,6 +1021,561 @@ fun TelaEstudar(estudo: List<TemaEstudo>, banco: List<Questao>, prefs: Prefs, ma
     }
 }
 
+// ---------- Camada visual de aprendizagem (v1.4.0) ----------
+// Figuras, infográficos e tabelas produzidos em código próprio, em estilo
+// de ilustração científica limpa (referência BioRender/Flaticon), sem asset
+// externo: rótulos exatos em PT-BR, paleta do app e mesma figura na ficha
+// nativa e no PDF. Nada de conta/assinatura/marca d'água de terceiros.
+data class TabelaEstudo(
+    val titulo: String, val cabecalho: List<String>,
+    val linhas: List<List<String>>, val nota: String = ""
+)
+data class FerramentasTema(
+    val figuraTitulo: String, val figuraLegenda: String, val figuraDescricao: String,
+    val mnemonico: String, val feynman: List<String>, val mapa: List<String>
+)
+
+fun tabelasDoTema(id: String): List<TabelaEstudo> = when (id) {
+    "s1-genetica-mendel" -> listOf(
+        TabelaEstudo(
+            "1ª lei × 2ª lei de Mendel",
+            listOf("Critério", "1ª lei (segregação)", "2ª lei (segregação independente)"),
+            listOf(
+                listOf("O que separa", "Alelos de um mesmo gene", "Genes em cromossomos diferentes (ou longe no mesmo)"),
+                listOf("Unidade da conta", "Um caráter por vez", "Dois ou mais caracteres juntos"),
+                listOf("Cruzamento típico", "Aa × Aa", "AaBb × AaBb"),
+                listOf("Proporção fenotípica", "3 : 1", "9 : 3 : 3 : 1"),
+                listOf("Pergunta da banca", "Probabilidade de um genótipo/fenótipo", "Combinar probabilidades com E (×) e OU (+)"),
+                listOf("Limite", "Dominância completa é o caso clássico", "Não vale para genes ligados (linkage) próximos")
+            ),
+            "Se os genes estão ligados no mesmo cromossomo e perto, a 2ª lei falha: entram recombinação e frequência de crossing-over."
+        ),
+        TabelaEstudo(
+            "Proporções clássicas e quando usar",
+            listOf("Proporção", "Cruzamento", "Leitura rápida"),
+            listOf(
+                listOf("3 : 1", "Aa × Aa", "Fenótipos com dominância completa (F2)"),
+                listOf("1 : 2 : 1", "Aa × Aa", "Genótipos AA : Aa : aa; fenótipos se dominância incompleta"),
+                listOf("9 : 3 : 3 : 1", "AaBb × AaBb", "Fenótipos na segregação independente"),
+                listOf("1 : 1", "Aa × aa", "Cruzamento-teste de um gene"),
+                listOf("1 : 1 : 1 : 1", "AaBb × aabb", "Cruzamento-teste de dois genes independentes"),
+                listOf("2 : 1", "Aa × Aa (letal)", "Um genótipo morre: some uma classe da conta")
+            ),
+            "Probabilidade condicional clássica: filho de Aa × Aa com fenótipo dominante é Aa com chance 2/3, não 1/2."
+        )
+    )
+    "s1-biologia-celular" -> listOf(
+        TabelaEstudo(
+            "Junções celulares: tipo × função × exemplo",
+            listOf("Junção", "Função", "Exemplo"),
+            listOf(
+                listOf("Ocludente (tight)", "Veda o espaço entre células; barreira seletiva", "Epitélio do intestino"),
+                listOf("Aderente", "Ancoragem ligada a filamentos de actina", "Epitélios em geral"),
+                listOf("Desmossomo", "Resistência mecânica, ligado a filamentos intermediários", "Pele e músculo cardíaco"),
+                listOf("Hemidesmossomo", "Prende a célula à lâmina basal", "Epiderme sobre a derme"),
+                listOf("Comunicante (gap)", "Canais para íons e moléculas pequenas; acopla células", "Coração e músculo liso")
+            ),
+            "Frase-âncora: ocludente veda, desmossomo segura, gap conversa."
+        ),
+        TabelaEstudo(
+            "Transporte pela membrana",
+            listOf("Tipo", "Gasto de ATP", "Sentido", "Exemplo"),
+            listOf(
+                listOf("Difusão simples", "Não", "A favor do gradiente", "O2, CO2, moléculas lipossolúveis"),
+                listOf("Difusão facilitada", "Não", "A favor do gradiente", "Glicose via transportador; íons via canal"),
+                listOf("Osmose", "Não", "Água para o meio hipertônico", "Hemácia murcha em meio hipertônico"),
+                listOf("Ativo primário", "Sim, direto", "Contra o gradiente", "Bomba de Na+/K+"),
+                listOf("Ativo secundário", "Indireto (gradiente)", "Contra o gradiente", "Cotransporte Na+/glicose"),
+                listOf("Endo/exocitose", "Sim", "Vesículas", "Fagocitose; secreção de insulina")
+            )
+        ),
+        TabelaEstudo(
+            "Organelas em uma linha",
+            listOf("Organela", "Função que a banca cobra"),
+            listOf(
+                listOf("Mitocôndria", "Respiração celular e produção de ATP; DNA e ribossomos próprios"),
+                listOf("Retículo endoplasmático rugoso", "Síntese de proteínas de secreção e de membrana"),
+                listOf("Retículo endoplasmático liso", "Lipídios, detoxificação e armazenamento de Ca2+"),
+                listOf("Complexo de Golgi", "Modifica, empacota e endereça proteínas e lipídios"),
+                listOf("Lisossomo", "Digestão intracelular com enzimas ácidas"),
+                listOf("Peroxissomo", "Oxidações e quebra do peróxido de hidrogênio (catalase)"),
+                listOf("Ribossomo", "Síntese de proteínas; sem membrana"),
+                listOf("Núcleo", "DNA, transcrição e controle da expressão gênica")
+            )
+        )
+    )
+    "s1-lei-11892" -> listOf(
+        TabelaEstudo(
+            "Finalidades (art. 6º) × Objetivos (art. 7º)",
+            listOf("Finalidades — art. 6º (missão)", "Objetivos — art. 7º (oferta)"),
+            listOf(
+                listOf("Ofertar educação profissional e tecnológica em todos os níveis e modalidades", "Ministrar educação profissional técnica de nível médio, prioritariamente integrada"),
+                listOf("Desenvolver a EPT como processo educativo e investigativo", "Ministrar, no nível superior: tecnologia, licenciatura, bacharelado e engenharia"),
+                listOf("Promover integração e verticalização da educação básica à superior", "Ministrar cursos de formação inicial e continuada de trabalhadores"),
+                listOf("Constituir-se em centro de excelência no ensino de ciências", "Realizar pesquisas aplicadas e estimular o desenvolvimento de soluções"),
+                listOf("Desenvolver extensão e divulgação científica e tecnológica", "Desenvolver atividades de extensão com a comunidade"),
+                listOf("Promover produção e transferência de tecnologias sociais", "Estimular geração de trabalho e renda e emancipação do cidadão")
+            ),
+            "A troca fina da banca: finalidade é missão ampla (promover, constituir-se, desenvolver); objetivo é oferta concreta (ministrar curso). Item que troca o verbo troca o artigo."
+        ),
+        TabelaEstudo(
+            "Percentuais do art. 8º: mínimos, não tetos",
+            listOf("Oferta", "Mínimo de vagas", "Observação"),
+            listOf(
+                listOf("Educação profissional técnica de nível médio", "50%", "Prioritariamente na forma integrada ao ensino médio"),
+                listOf("Licenciatura e formação de professores", "20%", "Formação de docentes, sobretudo para a educação básica"),
+                listOf("Demais ofertas (superior, FIC, pós)", "Sem percentual fixo", "A lei não fixa um terceiro percentual: não invente 30%")
+            ),
+            "Os percentuais são pisos de garantia da oferta. Alternativa que trata 50% e 20% como teto ou soma obrigatória de 100% está errada."
+        )
+    )
+    "s1-bioquimica-enzimas" -> listOf(
+        TabelaEstudo(
+            "Inibição e regulação: Km, Vmax e onde liga",
+            listOf("Tipo", "Liga onde", "Km", "Vmax", "Excesso de substrato vence?"),
+            listOf(
+                listOf("Competitiva", "Sítio ativo (compete com o substrato)", "Aumenta", "Não muda", "Sim"),
+                listOf("Não competitiva", "Outro sítio da enzima", "Não muda", "Diminui", "Não"),
+                listOf("Alostérica (regulador)", "Sítio alostérico", "Varia", "Varia", "Depende; curva sigmoide")
+            ),
+            "Km baixo = alta afinidade. Na competitiva, precisa de mais substrato para chegar à metade da Vmax: o Km aparente sobe."
+        ),
+        TabelaEstudo(
+            "Fatores que afetam a velocidade da reação",
+            listOf("Fator", "Efeito", "Pegadinha"),
+            listOf(
+                listOf("Concentração de substrato [S]", "Sobe até saturar a enzima (platô na Vmax)", "Depois da saturação, mais substrato não acelera"),
+                listOf("Concentração de enzima [E]", "Velocidade proporcional, com substrato em excesso", "Sem substrato suficiente, o efeito some"),
+                listOf("Temperatura", "Sobe até o ótimo; depois desnatura", "Calor extremo não é inibição: é perda de estrutura"),
+                listOf("pH", "Cada enzima tem pH ótimo próprio", "Pepsina é ácida; tripsina, alcalina"),
+                listOf("Inibidores", "Reduzem a atividade (ver tabela acima)", "Competitivo se vence com substrato; não competitivo, não"),
+                listOf("Cofatores e coenzimas", "Sem eles, apoenzima não vira holoenzima ativa", "Vitamina pode ser precursora de coenzima")
+            )
+        )
+    )
+    else -> emptyList()
+}
+
+fun ferramentasDoTema(id: String): FerramentasTema? = when (id) {
+    "s1-genetica-mendel" -> FerramentasTema(
+        figuraTitulo = "Figura: quadro de Punnett AaBb × AaBb",
+        figuraLegenda = "O que olhar: cada cor é uma classe fenotípica. Conte as casas: 9 verdes (A_B_), 3 douradas (A_bb), 3 petróleo (aaB_) e 1 cinza (aabb). É a proporção 9:3:3:1 nascendo da grade.",
+        figuraDescricao = "Grade de Punnett de quatro por quatro do cruzamento entre dois diíbridos, com gametas AB, Ab, aB e ab nas bordas e genótipos coloridos por classe fenotípica nas proporções nove, três, três e um.",
+        mnemonico = "E multiplica, OU soma. E a condicional que mais cai: dominante filho de Aa × Aa é Aa com chance 2/3.",
+        feynman = listOf(
+            "Cada pai passa só um alelo de cada gene para o filho, como quem sorteia uma carta de cada par.",
+            "Se os genes moram em cromossomos diferentes, o sorteio de um não interfere no sorteio do outro.",
+            "Por isso a conta de dois genes é multiplicar as chances de cada um, e a grade 9:3:3:1 é só essa multiplicação desenhada."
+        ),
+        mapa = listOf("Alelos se separam na meiose", "Gametas com um alelo de cada gene", "Probabilidade: E multiplica, OU soma", "9:3:3:1 na segregação independente", "Pegadinha: linkage quebra a independência")
+    )
+    "s1-biologia-celular" -> FerramentasTema(
+        figuraTitulo = "Figura: membrana em mosaico fluido",
+        figuraLegenda = "O que olhar: a bicamada é a parede; proteínas integrais atravessam e funcionam como portas; colesterol regula a fluidez entre as caudas; o glicocálix, por fora, é a identidade da célula.",
+        figuraDescricao = "Esquema da membrana plasmática com bicamada de fosfolipídios, proteína integral atravessando a membrana, proteína periférica na face interna, colesterol entre as caudas e glicocálix na face externa.",
+        mnemonico = "Ocludente veda, desmossomo segura, gap conversa. E na membrana: cabeça ama água, cauda foge dela.",
+        feynman = listOf(
+            "A membrana é uma parede de gordura com portas de proteína: o que é gorduroso atravessa, o que é polar precisa de porta.",
+            "As peças se movem de lado dentro da parede, por isso o modelo se chama mosaico fluido.",
+            "Colesterol e temperatura mudam o quanto essa parede está firme ou mole, e isso muda o transporte."
+        ),
+        mapa = listOf("Bicamada fosfolipídica", "Proteínas: canais, transportadores, receptores", "Transporte passivo × ativo", "Junções ligam células e tecidos", "Pegadinha: osmose é água, não soluto")
+    )
+    "s1-lei-11892" -> FerramentasTema(
+        figuraTitulo = "Infográfico: percentuais do art. 8º e estrutura multicampi",
+        figuraLegenda = "O que olhar: 50% e 20% são pisos de garantia, não fatias que somam 100%. Abaixo, a estrutura: um Instituto Federal, uma Reitoria e vários campi.",
+        figuraDescricao = "Barra proporcional com cinquenta por cento para o ensino técnico de nível médio, vinte por cento para licenciatura e o restante para as demais ofertas, seguida de organograma simples com Instituto Federal ligado a Reitoria e campi.",
+        mnemonico = "Art. 6º é missão, art. 7º é ministrar. E o 8º guarda dois pisos: 50 técnico, 20 licenciatura.",
+        feynman = listOf(
+            "O Instituto Federal é uma escola pública que junta ensino médio técnico, graduação e pós no mesmo lugar, com pesquisa e extensão.",
+            "A lei manda ele guardar pelo menos metade das vagas para o técnico de nível médio e um quinto para formar professores.",
+            "Ele funciona com uma Reitoria que coordena vários campi, cada um enraizado na sua região."
+        ),
+        mapa = listOf("Rede Federal de EPT (Lei 11.892/2008)", "Finalidades art. 6º: missão", "Objetivos art. 7º: oferta de cursos", "Art. 8º: pisos de 50% e 20%", "Pegadinha: trocar finalidade por objetivo")
+    )
+    "s1-bioquimica-enzimas" -> FerramentasTema(
+        figuraTitulo = "Figura: curvas de Michaelis-Menten (esquema)",
+        figuraLegenda = "O que olhar: a curva verde satura na Vmax. A dourada (competitiva) chega à mesma Vmax, só precisa de mais substrato. A petróleo (não competitiva) satura mais baixo: a Vmax caiu. Valores esquemáticos, sem escala numérica.",
+        figuraDescricao = "Gráfico esquemático da velocidade da reação contra a concentração de substrato, com três curvas: sem inibidor, com inibidor competitivo alcançando a mesma velocidade máxima e com inibidor não competitivo saturando abaixo dela, com marcações de Km e Vmax.",
+        mnemonico = "Competitiva compete pelo sítio: Km sobe, Vmax fica. Não competitiva: Vmax cai, Km nem aí.",
+        feynman = listOf(
+            "A enzima é uma máquina com uma boca, o sítio ativo, onde o substrato encaixa para virar produto.",
+            "Com pouco substrato, a máquina espera; com muito, todas as bocas estão ocupadas e a velocidade trava no máximo, a Vmax.",
+            "Inibidor competitivo senta na boca e atrapalha a entrada; não competitivo quebra a máquina por outro lado, e aí nem substrato de sobra resolve."
+        ),
+        mapa = listOf("Sítio ativo e especificidade", "Saturação: Vmax e Km (afinidade)", "Inibição competitiva × não competitiva", "Temperatura e pH: ótimo e desnaturação", "Pegadinha: enzima não muda o equilíbrio")
+    )
+    else -> null
+}
+
+@Composable
+fun TituloSecaoIcone(texto: String, icone: ImageVector) {
+    Row(verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = Espaco.sm, bottom = Espaco.xs)) {
+        Icon(icone, null, Modifier.size(22.dp),
+            tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(Espaco.sm))
+        Text(texto, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+fun TabelaComparativa(tabela: TabelaEstudo) {
+    val larguras = when (tabela.cabecalho.size) {
+        2 -> listOf(148.dp, 248.dp)
+        3 -> listOf(132.dp, 168.dp, 168.dp)
+        4 -> listOf(124.dp, 104.dp, 140.dp, 148.dp)
+        else -> listOf(116.dp, 132.dp, 72.dp, 72.dp, 132.dp)
+    }
+    Column {
+        Text(tabela.titulo, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(Espaco.sm))
+        Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant,
+                MaterialTheme.shapes.large)) {
+            Column(Modifier.horizontalScroll(rememberScrollState())) {
+                Row(Modifier.background(MaterialTheme.colorScheme.primaryContainer)) {
+                    tabela.cabecalho.forEachIndexed { i, titulo ->
+                        Text(titulo, style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.width(larguras.getOrElse(i) { 132.dp })
+                                .padding(horizontal = Espaco.md, vertical = Espaco.md))
+                    }
+                }
+                tabela.linhas.forEachIndexed { indice, linha ->
+                    Row(Modifier.background(
+                        if (indice % 2 == 0) MaterialTheme.colorScheme.surfaceContainerLow
+                        else MaterialTheme.colorScheme.surfaceContainer)) {
+                        linha.forEachIndexed { i, celula ->
+                            Text(celula, style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.width(larguras.getOrElse(i) { 132.dp })
+                                    .padding(horizontal = Espaco.md, vertical = Espaco.md))
+                        }
+                    }
+                }
+            }
+        }
+        if (tabela.nota.isNotBlank()) {
+            Spacer(Modifier.height(Espaco.sm))
+            Text(tabela.nota, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun MapaDoTema(nos: List<String>) {
+    Cartao(Modifier.fillMaxWidth()) {
+        nos.forEachIndexed { i, no ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(28.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center) {
+                    Text("${i + 1}", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Spacer(Modifier.width(Espaco.md))
+                Text(no, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (i == 0 || i == nos.lastIndex)
+                        FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.weight(1f))
+            }
+            if (i < nos.lastIndex) {
+                Row {
+                    Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.ArrowDownward, null, Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(Espaco.xs))
+                }
+                Spacer(Modifier.height(Espaco.xs))
+            }
+        }
+    }
+}
+
+@Composable
+fun BlocoFerramenta(icone: ImageVector, titulo: String, linhas: List<String>) {
+    Cartao(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconeCirculo(icone, MaterialTheme.colorScheme.tertiaryContainer,
+                MaterialTheme.colorScheme.onTertiaryContainer)
+            Spacer(Modifier.width(Espaco.lg))
+            Text(titulo, style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(Espaco.md))
+        linhas.forEach { linha ->
+            Text(linha, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(Espaco.sm))
+        }
+    }
+}
+
+private fun DrawScope.rotulo(texto: String, x: Float, y: Float, tamanho: Float,
+                             cor: Color, bold: Boolean = false,
+                             align: Paint.Align = Paint.Align.CENTER) {
+    val paint = Paint().apply {
+        textSize = tamanho * density
+        color = cor.toArgb()
+        textAlign = align
+        isFakeBoldText = bold
+        isAntiAlias = true
+    }
+    drawContext.canvas.nativeCanvas.drawText(texto, x, y + paint.textSize * 0.35f, paint)
+}
+
+private fun DrawScope.linhaGuia(de: Offset, para: Offset, cor: Color) {
+    drawLine(cor, de, para, strokeWidth = 1.2f * density, cap = StrokeCap.Round)
+}
+
+private fun genotipoPunnett(g1: String, g2: String): String {
+    fun locus(a: Char, b: Char): String =
+        if (a.isUpperCase() || b.isLowerCase()) "$a$b" else "$b$a"
+    return locus(g1[0], g2[0]) + locus(g1[1], g2[1])
+}
+
+private fun corFenotipo(genotipo: String): Color {
+    val temA = genotipo[0] == 'A' || genotipo[1] == 'A'
+    val temB = genotipo[2] == 'B' || genotipo[3] == 'B'
+    return when {
+        temA && temB -> Verde.copy(alpha = 0.30f)
+        temA -> Dourado.copy(alpha = 0.50f)
+        temB -> Petroleo.copy(alpha = 0.32f)
+        else -> Color(0xFF8A8D93).copy(alpha = 0.38f)
+    }
+}
+
+private fun DrawScope.desenharPunnett(texto: Color, suave: Color) {
+    val gametas = listOf("AB", "Ab", "aB", "ab")
+    val gx = size.width * 0.13f
+    val gy = size.height * 0.13f
+    val celulaL = (size.width - gx) / 4f
+    val celulaA = (size.height - gy) / 4f
+    gametas.forEachIndexed { j, g ->
+        rotulo(g, gx + celulaL * (j + 0.5f), gy * 0.52f, 14f, texto, bold = true)
+    }
+    gametas.forEachIndexed { i, gLinha ->
+        rotulo(gLinha, gx * 0.5f, gy + celulaA * (i + 0.5f), 14f, texto, bold = true)
+        gametas.forEachIndexed { j, gColuna ->
+            val genotipo = genotipoPunnett(gLinha, gColuna)
+            val x = gx + celulaL * j
+            val y = gy + celulaA * i
+            drawRect(corFenotipo(genotipo), Offset(x, y), Size(celulaL, celulaA))
+            drawRect(suave, Offset(x, y), Size(celulaL, celulaA),
+                style = Stroke(width = 1f * density))
+            rotulo(genotipo, x + celulaL / 2f, y + celulaA / 2f, 13f, texto,
+                bold = genotipo == "aabb")
+        }
+    }
+}
+
+private fun DrawScope.desenharMembrana(texto: Color, suave: Color) {
+    val w = size.width; val h = size.height
+    val meio = h * 0.52f
+    val banda = h * 0.30f
+    val topo = meio - banda / 2f
+    val base = meio + banda / 2f
+    val raio = w * 0.017f
+    var x = raio * 1.4f
+    while (x < w - raio) {
+        drawCircle(VerdeVivo.copy(alpha = 0.85f), raio, Offset(x, topo))
+        drawCircle(VerdeVivo.copy(alpha = 0.85f), raio, Offset(x, base))
+        linhaGuia(Offset(x - raio * 0.5f, topo + raio), Offset(x - raio * 0.8f, meio - 2f * density),
+            suave.copy(alpha = 0.75f))
+        linhaGuia(Offset(x + raio * 0.5f, topo + raio), Offset(x + raio * 0.8f, meio - 2f * density),
+            suave.copy(alpha = 0.75f))
+        linhaGuia(Offset(x - raio * 0.5f, base - raio), Offset(x - raio * 0.8f, meio + 2f * density),
+            suave.copy(alpha = 0.75f))
+        linhaGuia(Offset(x + raio * 0.5f, base - raio), Offset(x + raio * 0.8f, meio + 2f * density),
+            suave.copy(alpha = 0.75f))
+        x += raio * 2.9f
+    }
+    // Colesterol entre as caudas
+    listOf(0.44f, 0.52f, 0.84f).forEach { fx ->
+        drawCircle(Dourado, raio * 0.95f, Offset(w * fx, meio - banda * 0.18f))
+        drawCircle(Dourado, raio * 0.95f, Offset(w * fx + raio, meio + banda * 0.18f))
+    }
+    // Proteína periférica na face interna
+    drawOval(Dourado.copy(alpha = 0.9f),
+        Offset(w * 0.24f, base + raio * 0.4f), Size(w * 0.13f, h * 0.09f))
+    // Glicoproteína com glicocálix na face externa
+    val gx = w * 0.185f
+    drawRoundRect(Petroleo, Offset(gx - w * 0.028f, topo - h * 0.05f),
+        Size(w * 0.056f, banda + h * 0.10f), CornerRadius(10f * density, 10f * density))
+    linhaGuia(Offset(gx, topo - h * 0.05f), Offset(gx, h * 0.20f), VerdeVivo)
+    linhaGuia(Offset(gx, h * 0.20f), Offset(gx - w * 0.045f, h * 0.13f), VerdeVivo)
+    linhaGuia(Offset(gx, h * 0.20f), Offset(gx + w * 0.045f, h * 0.13f), VerdeVivo)
+    listOf(gx - w * 0.045f, gx, gx + w * 0.045f).forEach { cx ->
+        drawCircle(Dourado, raio * 1.15f, Offset(cx, h * 0.115f))
+    }
+    // Proteína integral com canal
+    val px = w * 0.63f
+    drawRoundRect(Petroleo, Offset(px, topo - h * 0.07f),
+        Size(w * 0.10f, banda + h * 0.14f), CornerRadius(12f * density, 12f * density))
+    linhaGuia(Offset(px + w * 0.05f, topo - h * 0.07f), Offset(px + w * 0.05f, base + h * 0.07f),
+        Color.White.copy(alpha = 0.9f))
+    // Rótulos
+    rotulo("glicocálix", gx, h * 0.045f, 12f, texto, bold = true)
+    rotulo("meio extracelular", w - 4f * density, h * 0.045f, 11.5f, suave,
+        align = Paint.Align.RIGHT)
+    rotulo("bicamada", 4f * density, meio, 11.5f, texto, bold = true, align = Paint.Align.LEFT)
+    rotulo("proteína integral", px + w * 0.115f, meio - h * 0.04f, 11.5f, texto,
+        bold = true, align = Paint.Align.LEFT)
+    linhaGuia(Offset(px + w * 0.10f, meio - h * 0.04f), Offset(px + w * 0.112f, meio - h * 0.04f), suave)
+    rotulo("proteína periférica", w * 0.305f, h * 0.94f, 11.5f, texto, bold = true)
+    linhaGuia(Offset(w * 0.305f, base + h * 0.10f), Offset(w * 0.305f, h * 0.895f), suave)
+    rotulo("colesterol", w * 0.52f, h * 0.94f, 11.5f, texto, bold = true)
+    linhaGuia(Offset(w * 0.52f, meio + banda * 0.22f), Offset(w * 0.52f, h * 0.895f), suave)
+    rotulo("citoplasma", w - 4f * density, h * 0.94f, 11.5f, suave, align = Paint.Align.RIGHT)
+}
+
+private fun DrawScope.caixaInfografico(textoCaixa: String, centroX: Float, centroY: Float,
+                                       largura: Float, altura: Float, fundo: Color,
+                                       borda: Color, texto: Color, tamanho: Float = 13f) {
+    val canto = CornerRadius(12f * density, 12f * density)
+    drawRoundRect(fundo, Offset(centroX - largura / 2f, centroY - altura / 2f),
+        Size(largura, altura), canto)
+    drawRoundRect(borda, Offset(centroX - largura / 2f, centroY - altura / 2f),
+        Size(largura, altura), canto, style = Stroke(width = 1.4f * density))
+    rotulo(textoCaixa, centroX, centroY, tamanho, texto, bold = true)
+}
+
+private fun DrawScope.desenharLei(texto: Color, suave: Color) {
+    val w = size.width; val h = size.height
+    val barraY = h * 0.06f
+    val barraA = h * 0.17f
+    val seg50 = w * 0.50f; val seg20 = w * 0.20f
+    drawRoundRect(Verde, Offset(0f, barraY), Size(seg50, barraA),
+        CornerRadius(10f * density, 10f * density))
+    drawRect(Dourado, Offset(seg50, barraY), Size(seg20, barraA))
+    drawRoundRect(suave.copy(alpha = 0.35f), Offset(seg50 + seg20, barraY),
+        Size(w - seg50 - seg20, barraA), CornerRadius(10f * density, 10f * density))
+    rotulo("≥50%", seg50 / 2f, barraY + barraA / 2f, 16f, Color.White, bold = true)
+    rotulo("≥20%", seg50 + seg20 / 2f, barraY + barraA / 2f, 14f, Color(0xFF3A2C05), bold = true)
+    rotulo("demais", seg50 + seg20 + (w - seg50 - seg20) / 2f, barraY + barraA / 2f, 12f, texto)
+    rotulo("técnico nível médio", seg50 / 2f, barraY + barraA + h * 0.055f, 11.5f, texto)
+    rotulo("licenciatura", seg50 + seg20 / 2f, barraY + barraA + h * 0.055f, 11.5f, texto)
+    rotulo("sem % fixo", seg50 + seg20 + (w - seg50 - seg20) / 2f,
+        barraY + barraA + h * 0.055f, 11.5f, texto)
+    // Organograma multicampi
+    val ifY = h * 0.56f
+    caixaInfografico("Instituto Federal", w / 2f, ifY, w * 0.46f, h * 0.15f,
+        Petroleo.copy(alpha = 0.18f), Petroleo, texto, 14f)
+    val baixoY = h * 0.86f
+    linhaGuia(Offset(w / 2f, ifY + h * 0.075f), Offset(w / 2f, h * 0.71f), suave)
+    linhaGuia(Offset(w * 0.27f, h * 0.71f), Offset(w * 0.73f, h * 0.71f), suave)
+    linhaGuia(Offset(w * 0.27f, h * 0.71f), Offset(w * 0.27f, baixoY - h * 0.075f), suave)
+    linhaGuia(Offset(w * 0.73f, h * 0.71f), Offset(w * 0.73f, baixoY - h * 0.075f), suave)
+    caixaInfografico("Reitoria", w * 0.27f, baixoY, w * 0.36f, h * 0.15f,
+        Verde.copy(alpha = 0.16f), Verde, texto)
+    caixaInfografico("Campi", w * 0.73f, baixoY, w * 0.36f, h * 0.15f,
+        Dourado.copy(alpha = 0.25f), Dourado, texto)
+}
+
+private fun DrawScope.desenharEnzimas(texto: Color, suave: Color) {
+    val w = size.width; val h = size.height
+    val x0 = w * 0.15f; val x1 = w * 0.97f
+    val y0 = h * 0.12f; val y1 = h * 0.84f
+    fun px(s: Float) = x0 + (s / 10f) * (x1 - x0)
+    fun py(v: Float) = y1 - (v / 1.15f) * (y1 - y0)
+    // Eixos
+    linhaGuia(Offset(x0, y1), Offset(x1, y1), suave)
+    linhaGuia(Offset(x0, y1), Offset(x0, y0 - h * 0.04f), suave)
+    rotulo("v", x0 - w * 0.055f, y0 - h * 0.02f, 14f, texto, bold = true)
+    rotulo("[S]", x1 - w * 0.02f, y1 + h * 0.07f, 13f, texto, bold = true)
+    // Vmax tracejada
+    drawLine(suave, Offset(x0, py(1f)), Offset(x1, py(1f)),
+        strokeWidth = 1.2f * density,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f * density, 6f * density)))
+    rotulo("Vmax", x0 - w * 0.055f, py(1f), 11.5f, texto, bold = true)
+    fun curva(vmax: Float, km: Float, cor: Color) {
+        val caminho = Path()
+        var s = 0f
+        while (s <= 10.01f) {
+            val v = vmax * s / (km + s)
+            if (s == 0f) caminho.moveTo(px(s), py(v)) else caminho.lineTo(px(s), py(v))
+            s += 0.1f
+        }
+        drawPath(caminho, cor, style = Stroke(width = 3f * density, cap = StrokeCap.Round))
+    }
+    curva(0.55f, 1f, Petroleo)
+    curva(1f, 3f, Color(0xFFB8860B))
+    curva(1f, 1f, VerdeVivo)
+    // Marcadores de Km (sem inibidor e competitiva, v = Vmax/2)
+    listOf(1f to VerdeVivo, 3f to Color(0xFFB8860B)).forEach { (km, cor) ->
+        drawCircle(cor, 4.5f * density, Offset(px(km), py(0.5f)))
+        drawLine(cor.copy(alpha = 0.7f), Offset(px(km), py(0.5f)), Offset(px(km), y1),
+            strokeWidth = 1.2f * density,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 5f * density)))
+    }
+    rotulo("Km", px(1f), y1 + h * 0.07f, 11.5f, VerdeVivo, bold = true)
+    rotulo("Km aparente ↑", px(3f) + w * 0.02f, y1 + h * 0.07f, 11.5f,
+        Color(0xFFB8860B), bold = true, align = Paint.Align.LEFT)
+    rotulo("sem inibidor", x1, py(0.91f) - h * 0.045f, 11.5f, VerdeVivo,
+        bold = true, align = Paint.Align.RIGHT)
+    rotulo("competitiva", x1, py(0.77f) + h * 0.055f, 11.5f, Color(0xFFB8860B),
+        bold = true, align = Paint.Align.RIGHT)
+    rotulo("não competitiva", x1, py(0.50f) - h * 0.045f, 11.5f, Petroleo,
+        bold = true, align = Paint.Align.RIGHT)
+}
+
+@Composable
+private fun LegendaFigura(cor: Color, textoLegenda: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(14.dp).clip(CircleShape).background(cor))
+        Spacer(Modifier.width(Espaco.sm))
+        Text(textoLegenda, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun FiguraDoTema(tema: TemaEstudo, ferramentas: FerramentasTema) {
+    val corTexto = MaterialTheme.colorScheme.onSurface
+    val corSuave = MaterialTheme.colorScheme.onSurfaceVariant
+    Cartao(Modifier.fillMaxWidth()) {
+        Text(ferramentas.figuraTitulo, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(Espaco.md))
+        Canvas(Modifier.fillMaxWidth()
+            .height(if (tema.id == "s1-genetica-mendel") 320.dp else 288.dp)
+            .semantics { contentDescription = ferramentas.figuraDescricao }) {
+            when (tema.id) {
+                "s1-genetica-mendel" -> desenharPunnett(corTexto, corSuave)
+                "s1-biologia-celular" -> desenharMembrana(corTexto, corSuave)
+                "s1-lei-11892" -> desenharLei(corTexto, corSuave)
+                "s1-bioquimica-enzimas" -> desenharEnzimas(corTexto, corSuave)
+            }
+        }
+        when (tema.id) {
+            "s1-genetica-mendel" -> {
+                Spacer(Modifier.height(Espaco.md))
+                Column(verticalArrangement = Arrangement.spacedBy(Espaco.sm)) {
+                    LegendaFigura(Verde.copy(alpha = 0.55f), "9 — A_B_ (dois dominantes)")
+                    LegendaFigura(Dourado.copy(alpha = 0.75f), "3 — A_bb (só A dominante)")
+                    LegendaFigura(Petroleo.copy(alpha = 0.55f), "3 — aaB_ (só B dominante)")
+                    LegendaFigura(Color(0xFF8A8D93).copy(alpha = 0.6f), "1 — aabb (dois recessivos)")
+                }
+            }
+            "s1-bioquimica-enzimas" -> {
+                Spacer(Modifier.height(Espaco.md))
+                Column(verticalArrangement = Arrangement.spacedBy(Espaco.sm)) {
+                    LegendaFigura(VerdeVivo, "Sem inibidor: Km marca a afinidade")
+                    LegendaFigura(Color(0xFFB8860B), "Competitiva: mesma Vmax, Km aparente maior")
+                    LegendaFigura(Petroleo, "Não competitiva: Vmax menor, Km igual")
+                }
+            }
+        }
+        Spacer(Modifier.height(Espaco.md))
+        Text(ferramentas.figuraLegenda, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(Espaco.sm))
+        Text("Descrição da figura: ${ferramentas.figuraDescricao}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
               voltar: () -> Unit, abrirFila: () -> Unit) {
@@ -1020,6 +1587,8 @@ fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
     var teoriaFeita by remember {
         mutableStateOf(prefs.getBool("check-$hoje-${tema.titulo}"))
     }
+    val ferramentas = ferramentasDoTema(tema.id)
+    val tabelas = tabelasDoTema(tema.id)
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.lg),
@@ -1049,7 +1618,7 @@ fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
             }
         }
         if (tema.banca.isNotEmpty()) {
-            item { TituloSecao("O que a banca cobra") }
+            item { TituloSecaoIcone("O que a banca cobra", Icons.Filled.Assignment) }
             items(tema.banca) { item ->
                 Row(Modifier.fillMaxWidth().padding(vertical = Espaco.xs)) {
                     Icon(Icons.Filled.CheckCircle, null, Modifier.size(20.dp), tint = VerdeVivo)
@@ -1059,8 +1628,12 @@ fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
                 }
             }
         }
+        if (ferramentas != null) {
+            item { TituloSecaoIcone("Figura para enxergar o tema", Icons.Filled.Insights) }
+            item { FiguraDoTema(tema, ferramentas) }
+        }
         if (tema.conceitos.isNotEmpty()) {
-            item { TituloSecao("Conceitos-chave") }
+            item { TituloSecaoIcone("Conceitos-chave", Icons.Filled.Lightbulb) }
             items(tema.conceitos) { c ->
                 Cartao(Modifier.fillMaxWidth()) {
                     if (c.titulo.isNotBlank())
@@ -1072,8 +1645,26 @@ fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
                 }
             }
         }
+        if (tabelas.isNotEmpty()) {
+            item { TituloSecaoIcone("Tabelas comparativas", Icons.Filled.TableChart) }
+            items(tabelas) { tabela -> TabelaComparativa(tabela) }
+        }
+        if (ferramentas != null) {
+            item { TituloSecaoIcone("Mapa do tema", Icons.Filled.AccountTree) }
+            item { MapaDoTema(ferramentas.mapa) }
+            item { TituloSecaoIcone("Explique como se fosse para um aluno", Icons.Filled.Psychology) }
+            item {
+                BlocoFerramenta(Icons.Filled.School, "Método Feynman em 3 frases",
+                    ferramentas.feynman)
+            }
+            item { TituloSecaoIcone("Frase-âncora", Icons.Filled.Bookmark) }
+            item {
+                BlocoFerramenta(Icons.Filled.Bookmark, "Para lembrar na hora da prova",
+                    listOf(ferramentas.mnemonico))
+            }
+        }
         if (tema.pegadinhas.isNotEmpty()) {
-            item { TituloSecao("Pegadinhas de prova") }
+            item { TituloSecaoIcone("Pegadinhas de prova", Icons.Filled.Warning) }
             item {
                 Card(shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(
@@ -1096,14 +1687,14 @@ fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
             }
         }
         if (tema.resumo.isNotBlank()) {
-            item { TituloSecao("Resumo de 1 página") }
+            item { TituloSecaoIcone("Resumo de 1 página", Icons.Filled.MenuBook) }
             item {
                 Cartao(Modifier.fillMaxWidth()) {
                     Text(tema.resumo, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
-        item { TituloSecao("Flashcards do tema") }
+        item { TituloSecaoIcone("Flashcards do tema", Icons.Filled.Style) }
         item {
             Cartao(Modifier.fillMaxWidth(), onClick = abrirFila) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1123,7 +1714,7 @@ fun TelaFicha(tema: TemaEstudo, prefs: Prefs, margem: Dp,
             }
         }
         if (tema.videos.isNotEmpty()) {
-            item { TituloSecao("Videoaulas curadas") }
+            item { TituloSecaoIcone("Videoaulas curadas", Icons.Filled.PlayArrow) }
             items(tema.videos) { v ->
                 Cartao(Modifier.fillMaxWidth(), onClick = {
                     mensagem = abrirVideo(ctx, v)
@@ -1299,28 +1890,48 @@ private fun compartilharPdfFicha(ctx: Context, tema: TemaEstudo): String? {
 
 private fun gerarPdfFicha(ctx: Context, tema: TemaEstudo): File? {
     // Documento A4 de estudo: cabeçalho com tema/semana/bloco/padrão,
-    // seções na mesma ordem da ficha nativa e rodapé com página.
+    // seções na mesma ordem da ficha nativa (figura, tabelas e ferramentas
+    // incluídas, desenhadas no canvas do PDF) e rodapé com página.
     val largura = 595; val altura = 842; val margem = 48f
     val larguraTexto = largura - 2 * margem
     val doc = PdfDocument()
     try {
-        val pTitulo = Paint().apply { textSize = 20f; isFakeBoldText = true; color = 0xFF14532D.toInt() }
-        val pSub = Paint().apply { textSize = 11f; color = 0xFF5F5F5A.toInt() }
-        val pSecao = Paint().apply { textSize = 13f; isFakeBoldText = true; color = 0xFF14532D.toInt() }
-        val pConceito = Paint().apply { textSize = 11.5f; isFakeBoldText = true; color = 0xFF1C1C1A.toInt() }
-        val pCorpo = Paint().apply { textSize = 11f; color = 0xFF1C1C1A.toInt() }
-        val pRodape = Paint().apply { textSize = 9f; color = 0xFF5F5F5A.toInt() }
+        val pTitulo = Paint().apply { textSize = 20f; isFakeBoldText = true; color = 0xFF14532D.toInt(); isAntiAlias = true }
+        val pSub = Paint().apply { textSize = 11f; color = 0xFF5F5F5A.toInt(); isAntiAlias = true }
+        val pSecao = Paint().apply { textSize = 13f; isFakeBoldText = true; color = 0xFF14532D.toInt(); isAntiAlias = true }
+        val pConceito = Paint().apply { textSize = 11.5f; isFakeBoldText = true; color = 0xFF1C1C1A.toInt(); isAntiAlias = true }
+        val pCorpo = Paint().apply { textSize = 11f; color = 0xFF1C1C1A.toInt(); isAntiAlias = true }
+        val pRodape = Paint().apply { textSize = 9f; color = 0xFF5F5F5A.toInt(); isAntiAlias = true }
+        val ferramentas = ferramentasDoTema(tema.id)
+        val tabelas = tabelasDoTema(tema.id)
 
-        data class Linha(val texto: String, val paint: Paint, val alturaLinha: Float,
-                         val espacoAntes: Float = 0f)
-        val linhas = mutableListOf<Linha>()
-        fun quebrar(texto: String, paint: Paint): List<String> {
+        var pagina = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(largura, altura, pagina).create())
+        var canvas = page.canvas
+        val limiteY = altura - margem - 8f
+        var y = margem + 16f
+        fun cabecalhoRodape() {
+            canvas.drawText("EBTT Estudos · Semana ${tema.semana} · ${tema.disciplina}" +
+                if (tema.bloco.isNotBlank()) " · ${tema.bloco}" else "",
+                margem, 32f, pRodape)
+            canvas.drawText("Página $pagina · Padrão: editais EBTT de IF (AOCP, banca mais frequente)",
+                margem, altura - 28f, pRodape)
+        }
+        fun novaPagina() {
+            doc.finishPage(page); pagina++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(largura, altura, pagina).create())
+            canvas = page.canvas; cabecalhoRodape(); y = margem + 16f
+        }
+        fun garantir(alturaNecessaria: Float) {
+            if (y + alturaNecessaria > limiteY) novaPagina()
+        }
+        fun quebrar(texto: String, paint: Paint, larguraDisp: Float = larguraTexto): List<String> {
             val out = mutableListOf<String>()
             texto.split("\n").forEach { paragrafo ->
                 var resto = paragrafo.trim()
                 if (resto.isEmpty()) { out.add(""); return@forEach }
                 while (resto.isNotEmpty()) {
-                    val n = paint.breakText(resto, true, larguraTexto, null)
+                    val n = paint.breakText(resto, true, larguraDisp, null)
                     if (n <= 0) break
                     var corte = n
                     if (n < resto.length) {
@@ -1333,82 +1944,141 @@ private fun gerarPdfFicha(ctx: Context, tema: TemaEstudo): File? {
             }
             return out
         }
-        fun add(texto: String, paint: Paint, alturaLinha: Float, espacoAntes: Float = 0f) {
-            quebrar(texto, paint).forEachIndexed { i, l ->
-                linhas.add(Linha(l, paint, alturaLinha, if (i == 0) espacoAntes else 0f))
+        fun texto(texto: String, paint: Paint, alturaLinha: Float, espacoAntes: Float = 0f) {
+            quebrar(texto, paint).forEachIndexed { i, linha ->
+                val antes = if (i == 0) espacoAntes else 0f
+                garantir(antes + alturaLinha)
+                y += antes
+                if (linha.isNotBlank()) canvas.drawText(linha, margem, y, paint)
+                y += alturaLinha
             }
         }
-        fun secao(titulo: String) = add(titulo, pSecao, 17f, 16f)
+        fun secao(titulo: String) {
+            garantir(44f)
+            texto(titulo, pSecao, 17f, 16f)
+        }
+        fun tabelaPdf(tabela: TabelaEstudo) {
+            texto(tabela.titulo, pConceito, 16f, 12f)
+            val pesos = when (tabela.cabecalho.size) {
+                2 -> listOf(1f, 1.7f)
+                3 -> listOf(1f, 1.25f, 1.25f)
+                4 -> listOf(0.95f, 0.8f, 1.05f, 1.1f)
+                else -> listOf(0.9f, 1.05f, 0.55f, 0.55f, 1f)
+            }
+            val soma = pesos.sum()
+            val larguras = pesos.map { larguraTexto * it / soma }
+            val pCab = Paint().apply { textSize = 10f; isFakeBoldText = true; color = 0xFFFFFFFF.toInt(); isAntiAlias = true }
+            val pCel = Paint().apply { textSize = 10f; color = 0xFF1C1C1A.toInt(); isAntiAlias = true }
+            val pCelBold = Paint().apply { textSize = 10f; isFakeBoldText = true; color = 0xFF1C1C1A.toInt(); isAntiAlias = true }
+            val pFundoCab = Paint().apply { color = 0xFF14532D.toInt() }
+            val pFundoAlt = Paint().apply { color = 0xFFF3EFE3.toInt() }
+            val pBorda = Paint().apply { color = 0xFFD8D2C0.toInt(); style = Paint.Style.STROKE; strokeWidth = 0.7f }
+            fun desenharLinha(celulas: List<String>, cabecalho: Boolean, alternada: Boolean) {
+                val linhasCelulas = celulas.mapIndexed { i, celula ->
+                    quebrar(celula, if (cabecalho) pCab else pCel, larguras[i] - 12f)
+                }
+                val alturaLinha = (linhasCelulas.maxOfOrNull { it.size } ?: 1) * 13.5f + 10f
+                if (y + alturaLinha > limiteY) {
+                    novaPagina()
+                    if (!cabecalho) desenharLinha(tabela.cabecalho, cabecalho = true, alternada = false)
+                }
+                var x = margem
+                celulas.forEachIndexed { i, _ ->
+                    if (cabecalho) canvas.drawRect(x, y, x + larguras[i], y + alturaLinha, pFundoCab)
+                    else if (alternada) canvas.drawRect(x, y, x + larguras[i], y + alturaLinha, pFundoAlt)
+                    canvas.drawRect(x, y, x + larguras[i], y + alturaLinha, pBorda)
+                    val paintCelula = when {
+                        cabecalho -> pCab
+                        i == 0 -> pCelBold
+                        else -> pCel
+                    }
+                    linhasCelulas[i].forEachIndexed { j, linha ->
+                        canvas.drawText(linha, x + 6f, y + 15f + j * 13.5f, paintCelula)
+                    }
+                    x += larguras[i]
+                }
+                y += alturaLinha
+            }
+            desenharLinha(tabela.cabecalho, cabecalho = true, alternada = false)
+            tabela.linhas.forEachIndexed { i, linha ->
+                desenharLinha(linha, cabecalho = false, alternada = i % 2 == 1)
+            }
+            if (tabela.nota.isNotBlank()) texto(tabela.nota, pSub, 14.5f, 5f)
+        }
+        fun figuraPdf() {
+            val f = ferramentas ?: return
+            secao("Figura para enxergar o tema")
+            texto(f.figuraTitulo, pConceito, 16f, 4f)
+            garantir(252f)
+            val pFundoFig = Paint().apply { color = 0xFFFBF8F0.toInt() }
+            val pBordaFig = Paint().apply { color = 0xFFD8D2C0.toInt(); style = Paint.Style.STROKE; strokeWidth = 0.9f }
+            canvas.drawRoundRect(android.graphics.RectF(margem, y, margem + larguraTexto, y + 238f),
+                12f, 12f, pFundoFig)
+            canvas.drawRoundRect(android.graphics.RectF(margem, y, margem + larguraTexto, y + 238f),
+                12f, 12f, pBordaFig)
+            desenharFiguraPdf(canvas, tema.id, margem + 14f, y + 10f, larguraTexto - 28f, 218f)
+            y += 238f
+            texto(f.figuraLegenda, pCorpo, 15.5f, 8f)
+            texto("Descrição da figura: ${f.figuraDescricao}", pSub, 14.5f, 4f)
+        }
 
-        add(tema.titulo, pTitulo, 25f)
-        add("Semana ${tema.semana} do ciclo · ${tema.disciplina}" +
+        cabecalhoRodape()
+        texto(tema.titulo, pTitulo, 25f)
+        texto("Semana ${tema.semana} do ciclo · ${tema.disciplina}" +
             if (tema.bloco.isNotBlank()) " · ${tema.bloco}" else "", pSub, 15f, 4f)
-        add("Padrão de referência: editais EBTT de Institutos Federais " +
+        texto("Padrão de referência: editais EBTT de Institutos Federais " +
             "(banca mais frequente: AOCP) e questões reais de IF do banco do app.",
             pSub, 15f, 2f)
         if (tema.referencia.isNotBlank()) {
             secao("Onde cai no padrão dos editais")
-            add(tema.referencia, pCorpo, 15.5f, 4f)
+            texto(tema.referencia, pCorpo, 15.5f, 4f)
         }
         if (tema.banca.isNotEmpty()) {
             secao("O que a banca cobra")
-            tema.banca.forEach { add("•  $it", pCorpo, 15.5f, 3f) }
+            tema.banca.forEach { texto("•  $it", pCorpo, 15.5f, 3f) }
         }
+        figuraPdf()
         if (tema.conceitos.isNotEmpty()) {
             secao("Conceitos-chave")
             tema.conceitos.forEach { c ->
-                if (c.titulo.isNotBlank()) add(c.titulo, pConceito, 16f, 10f)
-                if (c.texto.isNotBlank()) add(c.texto, pCorpo, 15.5f, 2f)
+                if (c.titulo.isNotBlank()) texto(c.titulo, pConceito, 16f, 10f)
+                if (c.texto.isNotBlank()) texto(c.texto, pCorpo, 15.5f, 2f)
             }
+        }
+        if (tabelas.isNotEmpty()) {
+            secao("Tabelas comparativas")
+            tabelas.forEach { tabelaPdf(it) }
+        }
+        if (ferramentas != null) {
+            secao("Mapa do tema")
+            texto(ferramentas.mapa.joinToString("  →  "), pCorpo, 15.5f, 4f)
+            secao("Explique como se fosse para um aluno (Feynman)")
+            ferramentas.feynman.forEach { texto("•  $it", pCorpo, 15.5f, 3f) }
+            secao("Frase-âncora")
+            texto(ferramentas.mnemonico, pCorpo, 15.5f, 4f)
         }
         if (tema.pegadinhas.isNotEmpty()) {
             secao("Pegadinhas de prova")
-            tema.pegadinhas.forEach { add("•  $it", pCorpo, 15.5f, 3f) }
+            tema.pegadinhas.forEach { texto("•  $it", pCorpo, 15.5f, 3f) }
         }
         if (tema.resumo.isNotBlank()) {
             secao("Resumo de 1 página")
-            add(tema.resumo, pCorpo, 15.5f, 4f)
+            texto(tema.resumo, pCorpo, 15.5f, 4f)
         }
         if (tema.videos.isNotEmpty()) {
             secao("Videoaulas curadas")
             tema.videos.forEach { v ->
-                add("•  ${v.titulo}" + if (v.canal.isNotBlank()) " — ${v.canal}" else "",
+                texto("•  ${v.titulo}" + if (v.canal.isNotBlank()) " — ${v.canal}" else "",
                     pCorpo, 15.5f, 3f)
-                add(v.url, pSub, 14f, 1f)
+                texto(v.url, pSub, 14f, 1f)
             }
         }
         if (tema.flashcards.isNotEmpty()) {
             secao("Flashcards do tema")
             tema.flashcards.forEachIndexed { i, c ->
-                add("${i + 1}. ${c.frente}", pConceito, 16f, 8f)
-                add(c.verso, pCorpo, 15.5f, 2f)
+                texto("${i + 1}. ${c.frente}", pConceito, 16f, 8f)
+                texto(c.verso, pCorpo, 15.5f, 2f)
             }
-        }
-
-        var pagina = 1
-        var page = doc.startPage(PdfDocument.PageInfo.Builder(largura, altura, pagina).create())
-        var canvas = page.canvas
-        fun cabecalhoRodape() {
-            canvas.drawText("EBTT Estudos · Semana ${tema.semana} · ${tema.disciplina}" +
-                if (tema.bloco.isNotBlank()) " · ${tema.bloco}" else "",
-                margem, 32f, pRodape)
-            canvas.drawText("Página $pagina · Padrão: editais EBTT de IF (AOCP, banca mais frequente)",
-                margem, altura - 28f, pRodape)
-        }
-        cabecalhoRodape()
-        var y = margem + 16f
-        val limiteY = altura - margem - 8f
-        linhas.forEach { linha ->
-            val precisa = linha.espacoAntes + linha.alturaLinha
-            if (y + precisa > limiteY) {
-                doc.finishPage(page); pagina++
-                page = doc.startPage(PdfDocument.PageInfo.Builder(largura, altura, pagina).create())
-                canvas = page.canvas; cabecalhoRodape(); y = margem + 16f
-            }
-            y += linha.espacoAntes
-            if (linha.texto.isNotBlank())
-                canvas.drawText(linha.texto, margem, y, linha.paint)
-            y += linha.alturaLinha
         }
         doc.finishPage(page)
 
@@ -1420,6 +2090,183 @@ private fun gerarPdfFicha(ctx: Context, tema: TemaEstudo): File? {
         return null
     } finally {
         try { doc.close() } catch (e: Exception) { /* já fechado */ }
+    }
+}
+
+// Mesmas figuras da ficha nativa, desenhadas no canvas do PDF (fundo claro).
+private fun desenharFiguraPdf(canvas: android.graphics.Canvas, temaId: String,
+                              x0: Float, y0: Float, w: Float, h: Float) {
+    val verde = 0xFF14532D.toInt(); val verdeVivo = 0xFF0D7A4A.toInt()
+    val petrol = 0xFF0F4C5C.toInt(); val dourado = 0xFFC9A961.toInt()
+    val textoCor = 0xFF1C1C1A.toInt(); val suave = 0xFF5F5F5A.toInt()
+    fun paint(cor: Int, tamanho: Float = 10f, bold: Boolean = false,
+              align: Paint.Align = Paint.Align.CENTER,
+              style: Paint.Style = Paint.Style.FILL): Paint = Paint().apply {
+        color = cor; textSize = tamanho; isFakeBoldText = bold
+        textAlign = align; this.style = style; isAntiAlias = true
+    }
+    fun rotulo(texto: String, x: Float, y: Float, tamanho: Float = 10f,
+               cor: Int = textoCor, bold: Boolean = false,
+               align: Paint.Align = Paint.Align.CENTER) {
+        canvas.drawText(texto, x, y + tamanho * 0.35f, paint(cor, tamanho, bold, align))
+    }
+    fun linha(xa: Float, ya: Float, xb: Float, yb: Float, cor: Int, largura: Float = 1f) {
+        canvas.drawLine(xa, ya, xb, yb,
+            paint(cor).apply { strokeWidth = largura; strokeCap = Paint.Cap.ROUND })
+    }
+    when (temaId) {
+        "s1-genetica-mendel" -> {
+            val gametas = listOf("AB", "Ab", "aB", "ab")
+            val gx = x0 + w * 0.11f; val gy = y0 + h * 0.11f
+            val celL = (w * 0.89f) / 4f; val celA = (h * 0.89f) / 4f
+            gametas.forEachIndexed { j, g ->
+                rotulo(g, gx + celL * (j + 0.5f), gy - h * 0.045f, 11f, textoCor, bold = true)
+            }
+            gametas.forEachIndexed { i, gLinha ->
+                rotulo(gLinha, x0 + w * 0.05f, gy + celA * (i + 0.5f), 11f, textoCor, bold = true)
+                gametas.forEachIndexed { j, gColuna ->
+                    val genotipo = genotipoPunnett(gLinha, gColuna)
+                    val x = gx + celL * j; val y = gy + celA * i
+                    canvas.drawRect(x, y, x + celL, y + celA,
+                        paint(corFenotipo(genotipo).toArgb()))
+                    canvas.drawRect(x, y, x + celL, y + celA,
+                        paint(suave, style = Paint.Style.STROKE).apply { strokeWidth = 0.8f })
+                    rotulo(genotipo, x + celL / 2f, y + celA / 2f, 10.5f, textoCor,
+                        bold = genotipo == "aabb")
+                }
+            }
+        }
+        "s1-biologia-celular" -> {
+            val meio = y0 + h * 0.52f; val banda = h * 0.30f
+            val topo = meio - banda / 2f; val base = meio + banda / 2f
+            val raio = w * 0.015f
+            var x = x0 + raio * 1.4f
+            while (x < x0 + w - raio) {
+                canvas.drawCircle(x, topo, raio, paint(verdeVivo))
+                canvas.drawCircle(x, base, raio, paint(verdeVivo))
+                linha(x - raio * 0.5f, topo + raio, x - raio * 0.8f, meio - 2f, suave, 0.8f)
+                linha(x + raio * 0.5f, topo + raio, x + raio * 0.8f, meio - 2f, suave, 0.8f)
+                linha(x - raio * 0.5f, base - raio, x - raio * 0.8f, meio + 2f, suave, 0.8f)
+                linha(x + raio * 0.5f, base - raio, x + raio * 0.8f, meio + 2f, suave, 0.8f)
+                x += raio * 2.9f
+            }
+            listOf(0.44f, 0.52f, 0.84f).forEach { fx ->
+                canvas.drawCircle(x0 + w * fx, meio - banda * 0.18f, raio * 0.95f, paint(dourado))
+                canvas.drawCircle(x0 + w * fx + raio, meio + banda * 0.18f, raio * 0.95f, paint(dourado))
+            }
+            canvas.drawOval(android.graphics.RectF(x0 + w * 0.24f, base + raio * 0.4f,
+                x0 + w * 0.37f, base + raio * 0.4f + h * 0.09f), paint(dourado))
+            val gx = x0 + w * 0.185f
+            canvas.drawRoundRect(android.graphics.RectF(gx - w * 0.028f, topo - h * 0.05f,
+                gx + w * 0.028f, base + h * 0.05f), 8f, 8f, paint(petrol))
+            linha(gx, topo - h * 0.05f, gx, y0 + h * 0.20f, verdeVivo, 1.4f)
+            linha(gx, y0 + h * 0.20f, gx - w * 0.045f, y0 + h * 0.13f, verdeVivo, 1.4f)
+            linha(gx, y0 + h * 0.20f, gx + w * 0.045f, y0 + h * 0.13f, verdeVivo, 1.4f)
+            listOf(gx - w * 0.045f, gx, gx + w * 0.045f).forEach { cx ->
+                canvas.drawCircle(cx, y0 + h * 0.115f, raio * 1.15f, paint(dourado))
+            }
+            val px = x0 + w * 0.63f
+            canvas.drawRoundRect(android.graphics.RectF(px, topo - h * 0.07f,
+                px + w * 0.10f, base + h * 0.07f), 9f, 9f, paint(petrol))
+            linha(px + w * 0.05f, topo - h * 0.07f, px + w * 0.05f, base + h * 0.07f,
+                0xFFFFFFFF.toInt(), 3f)
+            rotulo("glicocálix", gx, y0 + h * 0.045f, 10f, textoCor, bold = true)
+            rotulo("meio extracelular", x0 + w - 3f, y0 + h * 0.045f, 9.5f, suave,
+                align = Paint.Align.RIGHT)
+            rotulo("bicamada", x0 + 3f, meio, 9.5f, textoCor, bold = true, align = Paint.Align.LEFT)
+            rotulo("proteína integral", px + w * 0.115f, meio - h * 0.04f, 9.5f, textoCor,
+                bold = true, align = Paint.Align.LEFT)
+            rotulo("proteína periférica", x0 + w * 0.305f, y0 + h * 0.94f, 9.5f, textoCor, bold = true)
+            linha(x0 + w * 0.305f, base + h * 0.10f, x0 + w * 0.305f, y0 + h * 0.895f, suave, 0.8f)
+            rotulo("colesterol", x0 + w * 0.52f, y0 + h * 0.94f, 9.5f, textoCor, bold = true)
+            linha(x0 + w * 0.52f, meio + banda * 0.22f, x0 + w * 0.52f, y0 + h * 0.895f, suave, 0.8f)
+            rotulo("citoplasma", x0 + w - 3f, y0 + h * 0.94f, 9.5f, suave, align = Paint.Align.RIGHT)
+        }
+        "s1-lei-11892" -> {
+            val barraY = y0 + h * 0.06f; val barraA = h * 0.17f
+            val seg50 = w * 0.50f; val seg20 = w * 0.20f
+            canvas.drawRoundRect(android.graphics.RectF(x0, barraY, x0 + seg50, barraY + barraA),
+                8f, 8f, paint(verde))
+            canvas.drawRect(x0 + seg50, barraY, x0 + seg50 + seg20, barraY + barraA, paint(dourado))
+            canvas.drawRoundRect(android.graphics.RectF(x0 + seg50 + seg20, barraY,
+                x0 + w, barraY + barraA), 8f, 8f, paint(0xFFD8D2C0.toInt()))
+            rotulo("≥50%", x0 + seg50 / 2f, barraY + barraA / 2f, 13f, 0xFFFFFFFF.toInt(), bold = true)
+            rotulo("≥20%", x0 + seg50 + seg20 / 2f, barraY + barraA / 2f, 11f, 0xFF3A2C05.toInt(), bold = true)
+            rotulo("demais", x0 + seg50 + seg20 + (w - seg50 - seg20) / 2f,
+                barraY + barraA / 2f, 10f, textoCor)
+            rotulo("técnico nível médio", x0 + seg50 / 2f, barraY + barraA + h * 0.055f, 9.5f)
+            rotulo("licenciatura", x0 + seg50 + seg20 / 2f, barraY + barraA + h * 0.055f, 9.5f)
+            rotulo("sem % fixo", x0 + seg50 + seg20 + (w - seg50 - seg20) / 2f,
+                barraY + barraA + h * 0.055f, 9.5f)
+            fun caixa(textoCaixa: String, centroX: Float, centroY: Float,
+                      largura: Float, altura: Float, fundo: Int, borda: Int) {
+                val ret = android.graphics.RectF(centroX - largura / 2f, centroY - altura / 2f,
+                    centroX + largura / 2f, centroY + altura / 2f)
+                canvas.drawRoundRect(ret, 9f, 9f, paint(fundo))
+                canvas.drawRoundRect(ret, 9f, 9f,
+                    paint(borda, style = Paint.Style.STROKE).apply { strokeWidth = 1.1f })
+                rotulo(textoCaixa, centroX, centroY, 11f, textoCor, bold = true)
+            }
+            val ifY = y0 + h * 0.56f; val baixoY = y0 + h * 0.86f
+            caixa("Instituto Federal", x0 + w / 2f, ifY, w * 0.46f, h * 0.15f,
+                0xFFDCE9E4.toInt(), petrol)
+            linha(x0 + w / 2f, ifY + h * 0.075f, x0 + w / 2f, y0 + h * 0.71f, suave)
+            linha(x0 + w * 0.27f, y0 + h * 0.71f, x0 + w * 0.73f, y0 + h * 0.71f, suave)
+            linha(x0 + w * 0.27f, y0 + h * 0.71f, x0 + w * 0.27f, baixoY - h * 0.075f, suave)
+            linha(x0 + w * 0.73f, y0 + h * 0.71f, x0 + w * 0.73f, baixoY - h * 0.075f, suave)
+            caixa("Reitoria", x0 + w * 0.27f, baixoY, w * 0.36f, h * 0.15f,
+                0xFFDCE9DC.toInt(), verde)
+            caixa("Campi", x0 + w * 0.73f, baixoY, w * 0.36f, h * 0.15f,
+                0xFFF5EAD0.toInt(), dourado)
+        }
+        "s1-bioquimica-enzimas" -> {
+            val px0 = x0 + w * 0.15f; val px1 = x0 + w * 0.97f
+            val py0 = y0 + h * 0.12f; val py1 = y0 + h * 0.84f
+            fun px(s: Float) = px0 + (s / 10f) * (px1 - px0)
+            fun py(v: Float) = py1 - (v / 1.15f) * (py1 - py0)
+            linha(px0, py1, px1, py1, suave)
+            linha(px0, py1, px0, py0 - h * 0.04f, suave)
+            rotulo("v", px0 - w * 0.055f, py0 - h * 0.02f, 12f, textoCor, bold = true)
+            rotulo("[S]", px1 - w * 0.02f, py1 + h * 0.07f, 11f, textoCor, bold = true)
+            val tracejado = paint(suave, style = Paint.Style.STROKE).apply {
+                strokeWidth = 1f
+                pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f, 5f), 0f)
+            }
+            canvas.drawLine(px0, py(1f), px1, py(1f), tracejado)
+            rotulo("Vmax", px0 - w * 0.055f, py(1f), 9.5f, textoCor, bold = true)
+            fun curva(vmax: Float, km: Float, cor: Int) {
+                val caminho = android.graphics.Path()
+                var s = 0f
+                while (s <= 10.01f) {
+                    val v = vmax * s / (km + s)
+                    if (s == 0f) caminho.moveTo(px(s), py(v)) else caminho.lineTo(px(s), py(v))
+                    s += 0.1f
+                }
+                canvas.drawPath(caminho, paint(cor, style = Paint.Style.STROKE).apply {
+                    strokeWidth = 2.4f; strokeCap = Paint.Cap.ROUND
+                })
+            }
+            curva(0.55f, 1f, petrol)
+            curva(1f, 3f, 0xFFB8860B.toInt())
+            curva(1f, 1f, verdeVivo)
+            listOf(1f to verdeVivo, 3f to 0xFFB8860B.toInt()).forEach { (km, cor) ->
+                canvas.drawCircle(px(km), py(0.5f), 3.6f, paint(cor))
+                canvas.drawLine(px(km), py(0.5f), px(km), py1,
+                    paint(cor, style = Paint.Style.STROKE).apply {
+                        strokeWidth = 0.9f
+                        pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f, 4f), 0f)
+                    })
+            }
+            rotulo("Km", px(1f), py1 + h * 0.07f, 9.5f, verdeVivo, bold = true)
+            rotulo("Km aparente ↑", px(3f) + w * 0.02f, py1 + h * 0.07f, 9.5f,
+                0xFFB8860B.toInt(), bold = true, align = Paint.Align.LEFT)
+            rotulo("sem inibidor", px1, py(0.91f) - h * 0.045f, 9.5f, verdeVivo,
+                bold = true, align = Paint.Align.RIGHT)
+            rotulo("competitiva", px1, py(0.77f) + h * 0.055f, 9.5f, 0xFFB8860B.toInt(),
+                bold = true, align = Paint.Align.RIGHT)
+            rotulo("não competitiva", px1, py(0.50f) - h * 0.045f, 9.5f, petrol,
+                bold = true, align = Paint.Align.RIGHT)
+        }
     }
 }
 
