@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -205,6 +206,21 @@ fun selecionar(banco: List<Questao>, prefs: Prefs, diario: Boolean): List<Questa
     }.shuffled(rnd)
 }
 
+// ---------- Tokens de design (Material 3, guia do Doutor Bioquim) ----------
+// Escala fechada base 4/8: nenhum espaçamento fora dela. Margem lateral
+// 16dp no celular, 24dp no tablet; alvo de toque mínimo de 48dp.
+private object Espaco {
+    val xs = 4.dp; val sm = 8.dp; val md = 12.dp; val lg = 16.dp
+    val xl = 24.dp; val xxl = 32.dp; val xxxl = 48.dp; val xxxxl = 64.dp
+    val margemCelular = 16.dp; val margemTablet = 24.dp
+    val toqueMin = 48.dp
+}
+// Raios Material 3: extraSmall 4, small 8, medium 12, large 16, extraLarge 28.
+private object Raio {
+    val extraSmall = 4.dp; val small = 8.dp; val medium = 12.dp
+    val large = 16.dp; val extraLarge = 28.dp
+}
+
 // ---------- Tema (clean, identidade verde/dourado) ----------
 private val Verde = Color(0xFF14532D)
 private val VerdeVivo = Color(0xFF0D7A4A)
@@ -250,12 +266,12 @@ private val esquemaEscuro = darkColorScheme(
     inversePrimary = Verde, scrim = Color.Black)
 
 private val tipografia = Typography(
-    headlineMedium = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
-    headlineSmall = TextStyle(fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = TextStyle(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold),
+    headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
     titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 25.sp),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
     bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
     labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
@@ -273,9 +289,11 @@ class MainActivity : ComponentActivity() {
                 colorScheme = if (escuro) esquemaEscuro else esquemaClaro,
                 typography = tipografia,
                 shapes = Shapes(
-                    extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(14.dp),
-                    medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp),
-                    extraLarge = RoundedCornerShape(32.dp))
+                    extraSmall = RoundedCornerShape(Raio.extraSmall),
+                    small = RoundedCornerShape(Raio.small),
+                    medium = RoundedCornerShape(Raio.medium),
+                    large = RoundedCornerShape(Raio.large),
+                    extraLarge = RoundedCornerShape(Raio.extraLarge))
             ) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     App(tema) { novo -> tema = novo; prefs.setTema(novo) }
@@ -301,6 +319,7 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val largura = if (maxWidth > 760.dp) 760.dp else maxWidth
+        val margem = if (maxWidth >= 600.dp) Espaco.margemTablet else Espaco.margemCelular
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Scaffold(
                 modifier = Modifier.width(largura).fillMaxSize(),
@@ -309,15 +328,15 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
                     TopAppBar(
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
+                                Box(Modifier.size(40.dp).clip(RoundedCornerShape(Raio.medium))
                                     .background(Color(0xFF0D543A)),
                                     contentAlignment = Alignment.Center) {
                                     Image(
                                         painter = painterResource(R.mipmap.ic_launcher_foreground),
                                         contentDescription = null,
-                                        modifier = Modifier.size(44.dp))
+                                        modifier = Modifier.size(40.dp))
                                 }
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(Espaco.md))
                                 Column {
                                     Text("EBTT Estudos", style = MaterialTheme.typography.titleLarge,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -359,17 +378,17 @@ fun App(tema: String, mudarTema: (String) -> Unit) {
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     val s = sessao
                     if (banco.isEmpty()) {
-                        EstadoVazio(Icons.Filled.MenuBook,
+                        EstadoVazio(Icons.Filled.MenuBook, "Banco não carregado",
                             "Não consegui carregar o banco de questões. Reinstale o app; " +
                             "se persistir, me avise.", "Entendi") { }
                     } else if (s != null) {
-                        Quiz(s, tituloSessao, prefs) { sessao = null }
+                        Quiz(s, tituloSessao, prefs, margem) { sessao = null }
                     } else when (aba) {
-                        0 -> TelaHoje(prefs,
+                        0 -> TelaHoje(prefs, margem,
                             comecarDiario = { iniciar(selecionar(banco, prefs, true), "Simulado diário") })
-                        1 -> TelaSimulado(banco, prefs, ::iniciar)
-                        2 -> TelaHistorico(prefs) { aba = 1 }
-                        else -> TelaErros(banco, prefs, ::iniciar) { aba = 1 }
+                        1 -> TelaSimulado(banco, prefs, margem, ::iniciar)
+                        2 -> TelaHistorico(prefs, margem) { aba = 1 }
+                        else -> TelaErros(banco, prefs, margem, ::iniciar) { aba = 1 }
                     }
                 }
             }
@@ -383,23 +402,23 @@ fun Cartao(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
            conteudo: @Composable ColumnScope.() -> Unit) {
     val cores = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(28.dp),
+        Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large,
             colors = cores, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-            Column(Modifier.padding(20.dp), content = conteudo)
+            Column(Modifier.padding(Espaco.lg), content = conteudo)
         }
     } else {
-        Card(modifier = modifier, shape = RoundedCornerShape(28.dp), colors = cores,
+        Card(modifier = modifier, shape = MaterialTheme.shapes.large, colors = cores,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-            Column(Modifier.padding(20.dp), content = conteudo)
+            Column(Modifier.padding(Espaco.lg), content = conteudo)
         }
     }
 }
 
 @Composable
-fun IconeCirculo(icone: ImageVector, fundo: Color, tinta: Color, tamanho: Int = 44) {
+fun IconeCirculo(icone: ImageVector, fundo: Color, tinta: Color, tamanho: Int = 48) {
     Box(Modifier.size(tamanho.dp).clip(CircleShape).background(fundo),
         contentAlignment = Alignment.Center) {
-        Icon(icone, null, tint = tinta, modifier = Modifier.size((tamanho * 0.52).dp))
+        Icon(icone, null, tint = tinta, modifier = Modifier.size((tamanho / 2).dp))
     }
 }
 
@@ -408,9 +427,10 @@ fun ChipPill(texto: String, selecionado: Boolean = false, onClick: (() -> Unit)?
     val fundo = if (selecionado) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
     val cor = if (selecionado) MaterialTheme.colorScheme.onSurface
               else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(Modifier.clip(CircleShape).background(fundo)
+    Box(Modifier.heightIn(min = Espaco.toqueMin).clip(CircleShape).background(fundo)
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-        .padding(horizontal = 16.dp, vertical = 9.dp)) {
+        .padding(horizontal = Espaco.lg, vertical = Espaco.md),
+        contentAlignment = Alignment.Center) {
         Text(texto, style = MaterialTheme.typography.labelLarge, color = cor, maxLines = 1)
     }
 }
@@ -422,25 +442,28 @@ fun BotaoPrimario(texto: String, icone: ImageVector, onClick: () -> Unit,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)) {
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)) {
         Icon(icone, null, Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Espaco.sm))
         Text(texto, style = MaterialTheme.typography.titleSmall, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-fun EstadoVazio(icone: ImageVector, frase: String, textoBotao: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(32.dp),
+fun EstadoVazio(icone: ImageVector, titulo: String, frase: String,
+                textoBotao: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = Espaco.xxl, vertical = Espaco.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Icon(icone, null, Modifier.size(44.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(18.dp))
-        Text(frase, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(24.dp))
+        IconeCirculo(icone, MaterialTheme.colorScheme.surfaceContainer,
+            MaterialTheme.colorScheme.onSurfaceVariant, 64)
+        Spacer(Modifier.height(Espaco.xl))
+        Text(titulo, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(Espaco.sm))
+        Text(frase, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(Espaco.xl))
         BotaoPrimario(textoBotao, Icons.Filled.PlayArrow, onClick)
     }
 }
@@ -448,7 +471,7 @@ fun EstadoVazio(icone: ImageVector, frase: String, textoBotao: String, onClick: 
 @Composable
 fun TituloSecao(texto: String) {
     Text(texto, style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+        modifier = Modifier.padding(top = Espaco.sm, bottom = Espaco.xs))
 }
 
 // ---------- Aba Hoje ----------
@@ -470,7 +493,7 @@ private fun iconeTarefa(t: TipoTarefa): ImageVector = when (t) {
 }
 
 @Composable
-fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
+fun TelaHoje(prefs: Prefs, margem: Dp, comecarDiario: () -> Unit) {
     val hoje = LocalDate.now()
     val tarefas = tarefasDoDia(hoje)
     var refresh by remember { mutableStateOf(0) }
@@ -479,27 +502,27 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.lg),
+        verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
         item {
             Text(fmtDia.format(hoje).replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Espaco.xs))
             Text("Semana ${semanaDoCiclo(hoje)} de 12 do ciclo · foco na objetiva",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Espaco.lg))
             // Cartão principal: simulado do dia em 1 toque
-            Card(shape = RoundedCornerShape(28.dp),
+            Card(shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                 Column(
                     Modifier.background(Brush.linearGradient(
                         listOf(Color(0xFF14532D), Color(0xFF0F4C5C))))
-                        .padding(22.dp)) {
+                        .padding(Espaco.xl)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconeCirculo(Icons.Filled.Quiz, Color.White.copy(alpha = 0.16f), Color.White)
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(Espaco.lg))
                         Column(Modifier.weight(1f)) {
                             Text("Simulado diário", color = Color.White,
                                 style = MaterialTheme.typography.titleLarge, maxLines = 1)
@@ -508,18 +531,18 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
                                 style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Button(onClick = comecarDiario, Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    Spacer(Modifier.height(Espaco.lg))
+                    Button(onClick = comecarDiario, Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White,
                             contentColor = Color(0xFF14532D))) {
                         Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Espaco.sm))
                         Text("Começar agora", style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Espaco.sm))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TituloSecao("Plano de hoje")
                 Spacer(Modifier.weight(1f))
@@ -527,13 +550,13 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Espaco.sm))
             LinearProgressIndicator(
                 progress = { if (tarefas.isEmpty()) 0f else feitas.toFloat() / tarefas.size },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                modifier = Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape),
                 color = VerdeVivo, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 strokeCap = StrokeCap.Round)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Espaco.sm))
         }
         items(tarefas) { tarefa ->
             val chave = "check-$hoje-${tarefa.titulo}"
@@ -547,7 +570,7 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
                         else MaterialTheme.colorScheme.surface,
                         if (feito) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(Espaco.lg))
                     Column(Modifier.weight(1f)) {
                         Text(tarefa.titulo, style = MaterialTheme.typography.titleSmall,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -559,7 +582,7 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Espaco.sm))
                     Icon(if (feito) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                         if (feito) "Feito" else "Pendente",
                         tint = if (feito) VerdeVivo else MaterialTheme.colorScheme.outline,
@@ -568,15 +591,15 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
             }
         }
         item {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Espaco.md))
             TituloSecao("Próximos dias")
         }
         items((1..6).toList()) { d ->
             val dia = hoje.plusDays(d.toLong())
             val sabado = dia.dayOfWeek == DayOfWeek.SATURDAY
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = Espaco.toqueMin).padding(vertical = Espaco.xs),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(76.dp)) {
+                Box(Modifier.width(80.dp)) {
                     Column {
                         Text(nomeDia(dia), style = MaterialTheme.typography.titleSmall,
                             color = if (sabado) MaterialTheme.colorScheme.onSurfaceVariant
@@ -588,7 +611,7 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
                 Icon(if (sabado) Icons.Filled.Weekend else Icons.Filled.MenuBook, null,
                     Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(Espaco.md))
                 Text(temaDoDia(dia), style = MaterialTheme.typography.bodyMedium,
                     color = if (sabado) MaterialTheme.colorScheme.onSurfaceVariant
                             else MaterialTheme.colorScheme.onSurface,
@@ -596,40 +619,41 @@ fun TelaHoje(prefs: Prefs, comecarDiario: () -> Unit) {
                     modifier = Modifier.weight(1f))
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.height(Espaco.lg)) }
     }
 }
 
 // ---------- Aba Simulado ----------
 @Composable
-fun TelaSimulado(banco: List<Questao>, prefs: Prefs, iniciar: (List<Questao>, String) -> Unit) {
+fun TelaSimulado(banco: List<Questao>, prefs: Prefs, margem: Dp,
+                 iniciar: (List<Questao>, String) -> Unit) {
     val reais = banco.count { it.origem == "real" }
     var modo by remember { mutableStateOf(0) } // 0 diário, 1 completo
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.lg),
+        verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
         item {
             Text("Simulados", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Espaco.xs))
             Text("Questões de provas reais primeiro, treino rotulado.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(Espaco.lg))
             Row {
                 ChipPill("Diário", modo == 0) { modo = 0 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(Espaco.sm))
                 ChipPill("Completo", modo == 1) { modo = 1 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Espaco.lg))
         }
         item {
             if (modo == 0) {
                 Cartao(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconeCirculo(Icons.Filled.Bolt, MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.onPrimaryContainer, 52)
-                        Spacer(Modifier.width(14.dp))
+                            MaterialTheme.colorScheme.onPrimaryContainer, 48)
+                        Spacer(Modifier.width(Espaco.lg))
                         Column(Modifier.weight(1f)) {
                             Text("Simulado diário", style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1)
@@ -638,10 +662,10 @@ fun TelaSimulado(banco: List<Questao>, prefs: Prefs, iniciar: (List<Questao>, St
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(Espaco.lg))
                     ComposicaoBarra(listOf(
                         "Biologia" to 12, "Português" to 3, "Legislação" to 2, "Pedagógicos" to 3))
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(Espaco.lg))
                     BotaoPrimario("Começar diário", Icons.Filled.PlayArrow,
                         { iniciar(selecionar(banco, prefs, true), "Simulado diário") },
                         Modifier.fillMaxWidth())
@@ -650,8 +674,8 @@ fun TelaSimulado(banco: List<Questao>, prefs: Prefs, iniciar: (List<Questao>, St
                 Cartao(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconeCirculo(Icons.Filled.Assignment, MaterialTheme.colorScheme.secondaryContainer,
-                            MaterialTheme.colorScheme.onSecondaryContainer, 52)
-                        Spacer(Modifier.width(14.dp))
+                            MaterialTheme.colorScheme.onSecondaryContainer, 48)
+                        Spacer(Modifier.width(Espaco.lg))
                         Column(Modifier.weight(1f)) {
                             Text("Simulado completo", style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1)
@@ -660,10 +684,10 @@ fun TelaSimulado(banco: List<Questao>, prefs: Prefs, iniciar: (List<Questao>, St
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(Espaco.lg))
                     ComposicaoBarra(listOf(
                         "Biologia" to 30, "Português" to 10, "Legislação" to 10, "Pedagógicos" to 10))
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(Espaco.lg))
                     BotaoPrimario("Começar completo", Icons.Filled.PlayArrow,
                         { iniciar(selecionar(banco, prefs, false), "Simulado completo") },
                         Modifier.fillMaxWidth())
@@ -671,25 +695,25 @@ fun TelaSimulado(banco: List<Questao>, prefs: Prefs, iniciar: (List<Questao>, St
             }
         }
         item {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Espaco.sm))
             TituloSecao("Banco de questões")
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(Espaco.sm))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espaco.md)) {
                 Metrica("${banco.size}", "no total", Modifier.weight(1f))
                 Metrica("$reais", "provas reais", Modifier.weight(1f))
                 Metrica("${banco.size - reais}", "de treino", Modifier.weight(1f))
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Espaco.lg))
             Cartao(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Lightbulb, null,
                         tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Espaco.md))
                     Text("Marque \"foi chute\" com honestidade: o histórico separa acerto sólido de sorte.",
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Espaco.lg))
         }
     }
 }
@@ -709,17 +733,17 @@ fun ComposicaoBarra(partes: List<Pair<String, Int>>) {
     val cores = listOf(Color(0xFF1E7A4C), Color(0xFFC9A961), Color(0xFF2E6E82), Color(0xFF8FAE94))
     val total = partes.sumOf { it.second }.toFloat()
     Column {
-        Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)) {
+        Row(Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape)) {
             partes.forEachIndexed { i, (_, n) ->
                 Box(Modifier.weight(n / total).fillMaxHeight().background(cores[i % cores.size]))
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Espaco.md))
         partes.forEachIndexed { i, (nome, n) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp),
+            Row(Modifier.fillMaxWidth().padding(vertical = Espaco.xs),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(cores[i % cores.size]))
-                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(Espaco.sm).clip(CircleShape).background(cores[i % cores.size]))
+                Spacer(Modifier.width(Espaco.md))
                 Text(nome, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("$n", style = MaterialTheme.typography.titleSmall,
@@ -731,10 +755,10 @@ fun ComposicaoBarra(partes: List<Pair<String, Int>>) {
 
 // ---------- Aba Histórico ----------
 @Composable
-fun TelaHistorico(prefs: Prefs, irSimulado: () -> Unit) {
+fun TelaHistorico(prefs: Prefs, margem: Dp, irSimulado: () -> Unit) {
     val h = remember { prefs.historico() }
     if (h.length() == 0) {
-        EstadoVazio(Icons.Filled.BarChart,
+        EstadoVazio(Icons.Filled.BarChart, "Ainda sem histórico",
             "Seu desempenho vai aparecer aqui depois do primeiro simulado.",
             "Fazer simulado diário", irSimulado)
         return
@@ -764,17 +788,17 @@ fun TelaHistorico(prefs: Prefs, irSimulado: () -> Unit) {
     val semChute = porDisc.values.sumOf { it[3] }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.lg),
+        verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
         item {
             Text("Histórico", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(Espaco.lg))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espaco.md)) {
                 Metrica("$total", "respondidas", Modifier.weight(1f))
                 Metrica("${if (total > 0) acertos * 100 / total else 0}%", "de acerto", Modifier.weight(1f))
                 Metrica("${if (semChute > 0) solidos * 100 / semChute else 0}%", "acerto sólido", Modifier.weight(1f))
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Espaco.md))
             TituloSecao("Por disciplina")
         }
         items(porDisc.entries.toList()) { (disc, a) ->
@@ -786,81 +810,81 @@ fun TelaHistorico(prefs: Prefs, irSimulado: () -> Unit) {
                     Text("${a[1]}/${a[0]}", style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(Espaco.md))
                 BarraPercentual(if (a[0] > 0) a[1].toFloat() / a[0] else 0f)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Espaco.sm))
                 Text("Sem chute: ${a[2]}/${a[3]} (${if (a[3] > 0) a[2] * 100 / a[3] else 0}%)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Espaco.sm))
             TituloSecao("Temas para reforçar")
             Text("Menor acerto sólido primeiro.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(porTema.take(12)) { (tema, a) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = Espaco.toqueMin).padding(vertical = Espaco.xs),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(tema, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(Espaco.sm))
                     BarraPercentual(if (a[0] > 0) a[1].toFloat() / a[0] else 0f)
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(Espaco.lg))
                 Text("${a[1]}/${a[0]}", style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.height(Espaco.lg)) }
     }
 }
 
 @Composable
 fun BarraPercentual(fracao: Float) {
     LinearProgressIndicator(progress = { fracao.coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+        modifier = Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape),
         color = VerdeVivo, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         strokeCap = StrokeCap.Round)
 }
 
 // ---------- Aba Erros ----------
 @Composable
-fun TelaErros(banco: List<Questao>, prefs: Prefs,
+fun TelaErros(banco: List<Questao>, prefs: Prefs, margem: Dp,
               iniciar: (List<Questao>, String) -> Unit, irSimulado: () -> Unit) {
     val ids = remember { prefs.idsErros() }
     val qs = remember { banco.filter { it.id in ids } }
     if (qs.isEmpty()) {
-        EstadoVazio(Icons.Filled.CheckCircle,
+        EstadoVazio(Icons.Filled.CheckCircle, "Caderno vazio",
             "Nenhum erro por aqui. Questões erradas ou chutadas aparecem nesta lista.",
             "Fazer simulado diário", irSimulado)
         return
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.lg),
+        verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
         item {
             Text("Caderno de erros", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Espaco.xs))
             Text("${qs.size} ${if (qs.size == 1) "questão" else "questões"} para revisar.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Espaco.lg))
             BotaoPrimario("Refazer até 20", Icons.Filled.Refresh,
                 { iniciar(qs.shuffled().take(20), "Refazer erros") },
                 Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Espaco.sm))
         }
         items(qs) { q ->
             Cartao(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconeCirculo(Icons.Filled.MenuBook, MaterialTheme.colorScheme.surface,
                         MaterialTheme.colorScheme.onSurfaceVariant, 40)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Espaco.md))
                     Column(Modifier.weight(1f)) {
                         Text(q.tema, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
@@ -870,19 +894,19 @@ fun TelaErros(banco: List<Questao>, prefs: Prefs,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(Espaco.md))
                 Text(q.enunciado, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.height(Espaco.lg)) }
     }
 }
 
 // ---------- Quiz ----------
 @Composable
-fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, sair: () -> Unit) {
+fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, margem: Dp, sair: () -> Unit) {
     var idx by remember { mutableStateOf(0) }
     var escolha by remember { mutableStateOf<String?>(null) }
     var chute by remember { mutableStateOf(false) }
@@ -902,7 +926,7 @@ fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, sair: () -> Unit
     }
     val q = questoes[idx]
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Column(Modifier.padding(horizontal = margem, vertical = Espaco.md)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = sair) { Icon(Icons.Filled.Close, "Sair do simulado") }
                 Column(Modifier.weight(1f)) {
@@ -914,30 +938,30 @@ fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, sair: () -> Unit
                 }
                 Row(Modifier.clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = Espaco.md, vertical = Espaco.sm),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Timer, null, Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Espaco.sm))
                     Text(tempo, style = MaterialTheme.typography.labelLarge)
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Espaco.md))
             LinearProgressIndicator(progress = { (idx + 1f) / questoes.size },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                modifier = Modifier.fillMaxWidth().height(Espaco.sm).clip(CircleShape),
                 color = VerdeVivo, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 strokeCap = StrokeCap.Round)
         }
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            contentPadding = PaddingValues(horizontal = margem, vertical = Espaco.sm),
+            verticalArrangement = Arrangement.spacedBy(Espaco.md)) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Espaco.sm)) {
                     Box(Modifier.clip(CircleShape).background(
                         if (q.origem == "real") MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.tertiaryContainer)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        .padding(horizontal = Espaco.md, vertical = Espaco.sm)) {
                         Text(if (q.origem == "real") "Prova real" else "Treino",
                             style = MaterialTheme.typography.labelMedium,
                             color = if (q.origem == "real")
@@ -946,22 +970,22 @@ fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, sair: () -> Unit
                     }
                     Box(Modifier.clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        .padding(horizontal = Espaco.md, vertical = Espaco.sm)) {
                         Text(q.disciplina, style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Espaco.md))
                 Text(q.tema, style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Espaco.sm))
                 Text(q.enunciado, style = MaterialTheme.typography.bodyLarge)
                 if (q.origem == "real") {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Espaco.sm))
                     Text(q.fonte, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Espaco.sm))
             }
             items(q.alternativas.indices.toList()) { i ->
                 val letra = letras[i]
@@ -981,12 +1005,13 @@ fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, sair: () -> Unit
                     else -> Color.Transparent
                 }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(fundo)
-                        .border(1.5.dp, borda, RoundedCornerShape(20.dp))
+                    Modifier.fillMaxWidth().heightIn(min = Espaco.toqueMin)
+                        .clip(MaterialTheme.shapes.large).background(fundo)
+                        .border(1.dp, borda, MaterialTheme.shapes.large)
                         .clickable(enabled = !corrigida) { escolha = letra }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = Espaco.lg, vertical = Espaco.lg),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(
                         when {
                             certa -> VerdeVivo
                             errada -> MaterialTheme.colorScheme.error
@@ -994,58 +1019,60 @@ fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, sair: () -> Unit
                             else -> MaterialTheme.colorScheme.surface
                         }), contentAlignment = Alignment.Center) {
                         if (certa) Icon(Icons.Filled.Check, null, tint = Color.White,
-                            modifier = Modifier.size(19.dp))
+                            modifier = Modifier.size(20.dp))
                         else if (errada) Icon(Icons.Filled.Close, null, tint = Color.White,
-                            modifier = Modifier.size(19.dp))
+                            modifier = Modifier.size(20.dp))
                         else Text(letra, style = MaterialTheme.typography.titleSmall,
                             color = if (selecionada) Color.White
                                     else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(Espaco.lg))
                     Text(q.alternativas[i], style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f))
                 }
             }
             if (corrigida) {
                 item {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Espaco.xs))
                     Cartao(Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (escolha == q.resposta) Icons.Filled.CheckCircle
                                  else Icons.Filled.Cancel, null,
                                 tint = if (escolha == q.resposta) VerdeVivo
                                        else MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(26.dp))
-                            Spacer(Modifier.width(10.dp))
+                                modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.width(Espaco.md))
                             Text(if (escolha == q.resposta) "Você acertou"
                                  else "Gabarito: alternativa ${q.resposta}",
                                 style = MaterialTheme.typography.titleMedium)
                         }
                         if (q.comentario.isNotBlank()) {
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(Espaco.md))
                             Text(q.comentario, style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.height(12.dp)) }
+            item { Spacer(Modifier.height(Espaco.md)) }
         }
         Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding()
+                .padding(horizontal = margem, vertical = Espaco.md)) {
                 if (!corrigida) {
-                    Row(Modifier.fillMaxWidth().clip(CircleShape)
+                    Row(Modifier.fillMaxWidth().heightIn(min = Espaco.toqueMin)
+                        .clip(MaterialTheme.shapes.medium)
                         .clickable { chute = !chute }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = Espaco.sm, vertical = Espaco.sm),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Casino, null, Modifier.size(22.dp),
+                        Icon(Icons.Filled.Casino, null, Modifier.size(24.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(Espaco.md))
                         Text("Foi chute", style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f))
                         Switch(checked = chute, onCheckedChange = { chute = it })
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(Espaco.md))
                     BotaoPrimario("Corrigir", Icons.Filled.FactCheck, {
                         corrigida = true
                         val ok = escolha == q.resposta
@@ -1069,7 +1096,7 @@ fun Quiz(questoes: List<Questao>, titulo: String, prefs: Prefs, sair: () -> Unit
 fun ResultadoQuiz(acertos: Int, total: Int, chutes: Int, tempo: String, sair: () -> Unit) {
     val fracao = if (total > 0) acertos.toFloat() / total else 0f
     val corTrilha = MaterialTheme.colorScheme.surfaceContainerHigh
-    Column(Modifier.fillMaxSize().padding(32.dp),
+    Column(Modifier.fillMaxSize().padding(horizontal = Espaco.xxl, vertical = Espaco.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         Box(contentAlignment = Alignment.Center) {
@@ -1086,19 +1113,19 @@ fun ResultadoQuiz(acertos: Int, total: Int, chutes: Int, tempo: String, sair: ()
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Espaco.xl))
         Text(when {
             fracao >= 0.8f -> "Excelente ritmo."
             fracao >= 0.6f -> "Bom caminho."
             fracao >= 0.4f -> "Base em construção."
             else -> "Cada erro vira revisão."
         }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Espaco.sm))
         Text("Tempo $tempo · $chutes ${if (chutes == 1) "chute marcado" else "chutes marcados"}. " +
             "Erros e chutes estão no caderno de erros.",
             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(Espaco.xxl))
         BotaoPrimario("Voltar", Icons.Filled.Home, sair, Modifier.fillMaxWidth())
     }
 }
